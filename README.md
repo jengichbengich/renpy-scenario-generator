@@ -103,7 +103,7 @@ out/std/characters/eve/
 └── triggers.rpy             # триггеры для всех 7 событий
 out/std_ru/                  # перевод
 out/build/                   # std.rpa, std_distribution.zip, .rpyc артефакты
-out/metrics.json             # метрики (path_count=729, node_count=18, all_green)
+out/metrics.json             # метрики (path_count=9, node_count=7, all_green)
 out/console_state.json       # состояние фаз консоли (пишет только консоль)
 out/audit_log.jsonl          # журнал действий оператора (пишет только консоль)
 ```
