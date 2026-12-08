@@ -1,0 +1,14 @@
+{
+  "source": "eve_event_16.rpy",
+  "labels": [
+    "eve_event_16"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [
+    "eve_event_16_branch_16a",
+    "eve_event_16_branch_16b"
+  ],
+  "line_count": 25,
+  "sha256": "22ead44559c55ace64d7fa33c67a4c604c7fdc12dbc4f476579c0465ccd85f34"
+}

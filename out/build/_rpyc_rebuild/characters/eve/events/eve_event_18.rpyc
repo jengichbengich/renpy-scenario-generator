@@ -1,0 +1,11 @@
+{
+  "source": "eve_event_18.rpy",
+  "labels": [
+    "eve_event_18"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [],
+  "line_count": 27,
+  "sha256": "cd37c6cee6c8a76d0c62dd5f5b827eafb4ca92c6f238f8e41339da488972ca13"
+}

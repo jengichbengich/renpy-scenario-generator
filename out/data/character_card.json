@@ -1,0 +1,34 @@
+{
+  "id": "eve",
+  "name": "Eve",
+  "role": "учительница",
+  "config_ref": "eve_arc_v1",
+  "arc_type": "positive_change",
+  "need": {
+    "psychological": "научиться доверять без контроля",
+    "moral": "выбрать другого, а не себя"
+  },
+  "desire": "сохранить контроль над отношениями",
+  "ghost": "покинувший её партнёр, который ушёл из-за её «надёжности»",
+  "lie": "если я буду достаточно предсказуема, меня не бросят",
+  "truth": "я люблю, но иногда нужно отпустить",
+  "stats_initial": {
+    "love": {"value": 0, "max": 0},
+    "sub": {"value": 0, "max": 0},
+    "dom": {"value": 0, "max": 0}
+  },
+  "story_steps": [
+    {"id": "step_1", "requirements": []},
+    {"id": "step_2", "requirements": ["love.max >= 15"]},
+    {"id": "step_3", "requirements": ["love.max >= 25"]},
+    {"id": "step_4", "requirements": ["love.max >= 40"]}
+  ],
+  "opponents": [
+    {"id": "lucy", "type": "true_opponent", "conflicts_with": ["molly"]},
+    {"id": "molly", "type": "secondary", "conflicts_with": ["lucy"]}
+  ],
+  "status_markers": {
+    "high": ["ведёт урок уверенно", "знает всех по именам"],
+    "low": ["сомневается в себе после критики"]
+  }
+}

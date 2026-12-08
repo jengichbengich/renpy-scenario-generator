@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atonar/schemas/config_vector.json",
+  "title": "Config vector (28 параметров) — schema 5.2",
+  "type": "object",
+  "required": [
+    "P1.1", "P1.2", "P1.3", "P1.4",
+    "P2.1", "P2.2", "P2.3", "P2.4", "P2.5",
+    "P3.1", "P3.2", "P3.3", "P3.4",
+    "P4.1", "P4.2", "P4.3", "P4.4",
+    "P5.1", "P5.2", "P5.3", "P5.4", "P5.5",
+    "P6.1", "P6.2", "P6.3",
+    "P7.1", "P7.2", "P7.3"
+  ],
+  "properties": {
+    "P1.1": {
+      "type": "object",
+      "required": ["cda", "irony_level", "sides_balanced"],
+      "properties": {
+        "cda": { "type": "string", "minLength": 10 },
+        "irony_level": { "enum": ["deep", "moderate", "flat"] },
+        "sides_balanced": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "P1.2": {
+      "type": "object",
+      "required": ["value", "cause"],
+      "properties": {
+        "value": { "type": "string", "minLength": 5 },
+        "cause": { "type": "string", "minLength": 5 }
+      },
+      "additionalProperties": false
+    },
+    "P1.3": {
+      "type": "object",
+      "required": ["designing_principle"],
+      "properties": {
+        "designing_principle": { "type": "string", "minLength": 10 }
+      },
+      "additionalProperties": false
+    },
+    "P1.4": {
+      "type": "object",
+      "required": ["stakes_ceiling"],
+      "properties": {
+        "stakes_ceiling": { "type": "integer", "minimum": 1, "maximum": 7 }
+      },
+      "additionalProperties": false
+    },
+    "P2.1": {
+      "type": "object",
+      "required": ["arc_type"],
+      "properties": {
+        "arc_type": { "enum": ["positive", "flat", "disillusionment", "fall", "corruption", "boomerang"] }
+      },
+      "additionalProperties": false
+    },
+    "P2.2": {
+      "type": "object",
+      "required": ["need"],
+      "properties": {
+        "need": { "enum": ["psychological", "psychological+moral"] }
+      },
+      "additionalProperties": false
+    },
+    "P2.3": {
+      "type": "object",
+      "required": ["opposition"],
+      "properties": {
+        "opposition": { "enum": ["binary", "four_corner"] }
+      },
+      "additionalProperties": false
+    },
+    "P2.4": {
+      "type": "object",
+      "required": ["unity_of_opposites"],
+      "properties": {
+        "unity_of_opposites": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "P2.5": {
+      "type": "object",
+      "required": ["status_games_intensity"],
+      "properties": {
+        "status_games_intensity": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "P3.1": {
+      "type": "object",
+      "required": ["paradigm"],
+      "properties": {
+        "paradigm": { "enum": ["archplot", "miniplot", "antisjuzhet", "kishotenketsu", "epic"] }
+      },
+      "additionalProperties": false
+    },
+    "P3.2": {
+      "type": "object",
+      "required": ["lines"],
+      "properties": {
+        "lines": { "enum": ["linear", "network", "forking_path"] }
+      },
+      "additionalProperties": false
+    },
+    "P3.3": {
+      "type": "object",
+      "required": ["format"],
+      "properties": {
+        "format": { "enum": ["film", "tv_hour", "sitcom_single", "sitcom_multi", "short", "doc", "game"] }
+      },
+      "additionalProperties": false
+    },
+    "P3.4": {
+      "type": "object",
+      "required": ["interactive"],
+      "properties": {
+        "interactive": { "enum": ["linear", "gauntlet", "branch_bottleneck", "time_cave", "quest", "sorting_hat", "floating_modules", "loop_grow", "storylets"] }
+      },
+      "additionalProperties": false
+    },
+    "P4.1": {
+      "type": "object",
+      "required": ["genre_external"],
+      "properties": {
+        "genre_external": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["Action", "War", "Horror", "Crime", "Thriller", "Western", "Love", "Performance", "Society"] }
+        }
+      },
+      "additionalProperties": false
+    },
+    "P4.2": {
+      "type": "object",
+      "required": ["genre_internal"],
+      "properties": {
+        "genre_internal": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["Status", "Moral", "Worldview"] }
+        }
+      },
+      "additionalProperties": false
+    },
+    "P4.3": {
+      "type": "object",
+      "required": ["hybridization", "audit_required"],
+      "properties": {
+        "hybridization": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "audit_required": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "P4.4": {
+      "type": "object",
+      "required": ["setting", "register"],
+      "properties": {
+        "setting": { "enum": ["realism", "scifi", "fantasy", "historical"] },
+        "register": { "enum": ["literary", "commercial"] }
+      },
+      "additionalProperties": false
+    },
+    "P5.1": {
+      "type": "object",
+      "required": ["time_order"],
+      "properties": {
+        "time_order": { "enum": ["chronological", "anachrony"] }
+      },
+      "additionalProperties": false
+    },
+    "P5.2": {
+      "type": "object",
+      "required": ["duration"],
+      "properties": {
+        "duration": { "enum": ["scene", "summary", "pause", "ellipsis"] }
+      },
+      "additionalProperties": false
+    },
+    "P5.3": {
+      "type": "object",
+      "required": ["frequency"],
+      "properties": {
+        "frequency": { "enum": ["singulative", "repetitive", "iterative"] }
+      },
+      "additionalProperties": false
+    },
+    "P5.4": {
+      "type": "object",
+      "required": ["focalization", "voice"],
+      "properties": {
+        "focalization": { "enum": ["zero", "internal_fixed", "internal_variable", "external"] },
+        "voice": { "enum": ["hetero", "homo", "auto"] }
+      },
+      "additionalProperties": false
+    },
+    "P5.5": {
+      "type": "object",
+      "required": ["facts", "knowledge", "ethics"],
+      "properties": {
+        "facts": { "enum": ["mis", "under"] },
+        "knowledge": { "enum": ["mis", "under"] },
+        "ethics": { "enum": ["mis", "under"] }
+      },
+      "additionalProperties": false
+    },
+    "P6.1": {
+      "type": "object",
+      "required": ["scene_siquel_ratio"],
+      "properties": {
+        "scene_siquel_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "P6.2": {
+      "type": "object",
+      "required": ["connector"],
+      "properties": {
+        "connector": { "enum": ["but_therefore", "and_then"] }
+      },
+      "additionalProperties": false
+    },
+    "P6.3": {
+      "type": "object",
+      "required": ["subtext_index"],
+      "properties": {
+        "subtext_index": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "P7.1": {
+      "type": "object",
+      "required": ["contrast_affinity"],
+      "properties": {
+        "contrast_affinity": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "P7.2": {
+      "type": "object",
+      "required": ["optics", "montage"],
+      "properties": {
+        "optics": { "type": "string", "minLength": 3, "maxLength": 10 },
+        "montage": { "enum": ["metric", "rhythmic", "tonal", "overtonal", "intellectual"] }
+      },
+      "additionalProperties": false
+    },
+    "P7.3": {
+      "type": "object",
+      "required": ["audio_contract"],
+      "properties": {
+        "audio_contract": { "enum": ["empathetic", "anempathetic", "acousmetre"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

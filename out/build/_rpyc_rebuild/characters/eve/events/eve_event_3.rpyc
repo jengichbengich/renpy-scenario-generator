@@ -1,0 +1,14 @@
+{
+  "source": "eve_event_3.rpy",
+  "labels": [
+    "eve_event_3"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [
+    "eve_event_3_branch_3a",
+    "eve_event_3_branch_3b"
+  ],
+  "line_count": 25,
+  "sha256": "00211e6f0431206524c326611b14945de2ee465ed119ef223f18ebd52449f936"
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atonar/schemas/state_schema.json",
+  "title": "State schema (онтология движка) — schema 5.1",
+  "type": "object",
+  "required": ["version", "characters", "player", "engine", "stories", "semantics"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    },
+    "characters": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["stats", "decisions", "counters"],
+        "properties": {
+          "stats": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "object",
+              "required": ["value", "max", "ceiling", "monotonic_max"],
+              "properties": {
+                "value": { "type": "integer", "minimum": 0 },
+                "max": { "type": "integer", "minimum": 0 },
+                "ceiling": { "type": "integer", "minimum": 1 },
+                "monotonic_max": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "decisions": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "boolean" },
+                { "type": "integer" },
+                { "type": "string" }
+              ]
+            }
+          },
+          "counters": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "player": {
+      "type": "object",
+      "required": ["decisions", "counters"],
+      "properties": {
+        "decisions": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "null" },
+              { "type": "boolean" },
+              { "type": "integer" },
+              { "type": "string" }
+            ]
+          }
+        },
+        "counters": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "engine": {
+      "type": "object",
+      "required": ["time", "cooldowns", "finished_events"],
+      "properties": {
+        "time": {
+          "type": "object",
+          "required": ["current_day", "time_of_day"],
+          "properties": {
+            "current_day": { "type": "integer", "minimum": 0 },
+            "time_of_day": {
+              "type": "string",
+              "enum": ["MORNING", "NOON", "AFTERNOON", "EVENING", "NIGHT"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "cooldowns": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["until_day", "days"],
+            "properties": {
+              "until_day": { "type": "integer", "minimum": 0 },
+              "days": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "finished_events": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "stories": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["current_step"],
+        "properties": {
+          "current_step": {
+            "oneOf": [
+              { "type": "null" },
+              { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "semantics": {
+      "type": "object",
+      "required": ["max", "value", "decision", "counter"],
+      "properties": {
+        "max": { "type": "string", "minLength": 10 },
+        "value": { "type": "string", "minLength": 10 },
+        "decision": { "type": "string", "minLength": 10 },
+        "counter": { "type": "string", "minLength": 10 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

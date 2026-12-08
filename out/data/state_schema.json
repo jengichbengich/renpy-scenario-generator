@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "characters": {
+    "eve": {
+      "stats": {
+        "love": {"value": 0, "max": 0, "ceiling": 100, "monotonic_max": true},
+        "sub":  {"value": 0, "max": 0, "ceiling": 100, "monotonic_max": true},
+        "dom":  {"value": 0, "max": 0, "ceiling": 100, "monotonic_max": true}
+      },
+      "decisions": {"min_date_love": null},
+      "counters": {}
+    }
+  },
+  "player": {
+    "decisions": {},
+    "counters": {"eve_sex_loop_1": 0}
+  },
+  "engine": {
+    "time": {"current_day": 0, "time_of_day": "MORNING"},
+    "cooldowns": {},
+    "finished_events": []
+  },
+  "stories": {
+    "EVE": {"current_step": null}
+  },
+  "semantics": {
+    "max": "гейт доступности следующего шага арки; монотонно не убывает",
+    "value": "накопленный опыт; может расти и падать",
+    "decision": "булево/скалярное решение персонажа или игрока",
+    "counter": "счётчик повторений события"
+  }
+}

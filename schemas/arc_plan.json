@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atonar/schemas/arc_plan.json",
+  "title": "Arc plan (таблица событий) — schema 5.4",
+  "type": "object",
+  "required": [
+    "arc_id", "character_id", "total_events",
+    "budget", "bottlenecks", "events"
+  ],
+  "properties": {
+    "arc_id": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+    "character_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "total_events": { "type": "integer", "minimum": 1 },
+    "budget": {
+      "type": "object",
+      "required": ["max_branches_per_node", "max_endings", "max_depth"],
+      "properties": {
+        "max_branches_per_node": { "type": "integer", "minimum": 0 },
+        "max_endings": { "type": "integer", "minimum": 1 },
+        "max_depth": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "bottlenecks": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 },
+      "uniqueItems": true
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id", "index", "story_step", "entry_gate",
+          "local_goal", "escalation_from_prev", "state_delta_out",
+          "branches", "is_bottleneck", "is_final"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "index": { "type": "integer", "minimum": 1 },
+          "story_step": { "type": "string", "pattern": "^step_\\d+$" },
+          "entry_gate": {
+            "type": "object",
+            "required": ["requirements"],
+            "properties": {
+              "requirements": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "trigger_hint": { "type": "string" }
+            },
+            "additionalProperties": false
+          },
+          "local_goal": { "type": "string", "minLength": 3 },
+          "escalation_from_prev": {
+            "oneOf": [
+              { "type": "null" },
+              { "type": "string", "minLength": 5 }
+            ]
+          },
+          "state_delta_out": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                { "type": "integer" },
+                { "type": "string", "pattern": "^step_\\d+$" },
+                { "type": "null" }
+              ]
+            }
+          },
+          "branches": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["id", "condition", "merges_to"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[a-z0-9]+$" },
+                    "condition": { "type": "string", "minLength": 3 },
+                    "merges_to": { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            ]
+          },
+          "is_bottleneck": { "type": "boolean" },
+          "is_final": { "type": "boolean" },
+          "cooldown": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["days", "from_event"],
+                "properties": {
+                  "days": { "type": "integer", "minimum": 1 },
+                  "from_event": { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

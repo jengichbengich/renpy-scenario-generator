@@ -1,0 +1,19 @@
+{
+  "event_id": "EVE_EVENT_9",
+  "file": "std/characters/eve/events/eve_event_9.rpy",
+  "label": "eve_event_9",
+  "assertions_before": [
+    "love.max >= 40"
+  ],
+  "state_delta_required": {
+    "eve.love.max": 40,
+    "eve.sub.max": 40,
+    "eve.dom.max": 40
+  },
+  "returns_to": "GAME_LOOP_LABEL",
+  "branch_files": [
+    "eve_event_10.rpy"
+  ],
+  "lines": 31,
+  "menu_changes_state": true
+}

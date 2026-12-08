@@ -1,0 +1,33 @@
+{
+  "version": "1.0",
+  "rooms": [
+    {
+      "name": "INSTITUTE_HALL",
+      "exits": ["LIBRARY", "MC_ROOM", "STREET"],
+      "map_type": "REAL_LIFE",
+      "present_characters": ["eve"],
+      "sublocations": []
+    },
+    {
+      "name": "LIBRARY",
+      "exits": ["INSTITUTE_HALL"],
+      "map_type": "REAL_LIFE",
+      "present_characters": ["eve"],
+      "sublocations": []
+    },
+    {
+      "name": "MC_ROOM",
+      "exits": ["INSTITUTE_HALL"],
+      "map_type": "REAL_LIFE",
+      "present_characters": ["eve", "lucy"],
+      "sublocations": []
+    },
+    {
+      "name": "STREET",
+      "exits": ["INSTITUTE_HALL"],
+      "map_type": "REAL_LIFE",
+      "present_characters": [],
+      "sublocations": []
+    }
+  ]
+}

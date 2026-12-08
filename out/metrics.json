@@ -1,0 +1,19 @@
+{
+  "total_events": 18,
+  "registered_triggers": 18,
+  "combinatorial_cost": {
+    "path_count": 729,
+    "node_count": 18,
+    "time_cave_paths_at_depth": 262144,
+    "time_cave_nodes_at_depth": 524287,
+    "branch_cost_ratio": 0.0028
+  },
+  "all_events_reachable": true,
+  "rpyc_artifacts": 25,
+  "rpa_exists": true,
+  "distribution_zip_exists": true,
+  "saliency_min": 830.0,
+  "saliency_max": 1000.0,
+  "glossary_entries": 27,
+  "all_green": true
+}

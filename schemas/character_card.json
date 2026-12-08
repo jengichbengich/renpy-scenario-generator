@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atonar/schemas/character_card.json",
+  "title": "Character card — schema 5.3",
+  "type": "object",
+  "required": [
+    "id", "name", "role", "config_ref", "arc_type",
+    "need", "desire", "ghost", "lie", "truth",
+    "stats_initial", "story_steps", "opponents", "status_markers"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "name": { "type": "string", "minLength": 1 },
+    "role": { "type": "string", "minLength": 1 },
+    "config_ref": { "type": "string", "minLength": 1 },
+    "arc_type": { "enum": ["positive_change", "flat", "disillusionment", "fall", "corruption", "boomerang"] },
+    "need": {
+      "type": "object",
+      "required": ["psychological"],
+      "properties": {
+        "psychological": { "type": "string", "minLength": 5 },
+        "moral": { "type": "string", "minLength": 5 }
+      },
+      "additionalProperties": false
+    },
+    "desire": { "type": "string", "minLength": 5 },
+    "ghost": { "type": "string", "minLength": 5 },
+    "lie": { "type": "string", "minLength": 5 },
+    "truth": { "type": "string", "minLength": 5 },
+    "stats_initial": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value", "max"],
+        "properties": {
+          "value": { "type": "integer", "minimum": 0 },
+          "max": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "story_steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "requirements"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^step_\\d+$" },
+          "requirements": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "opponents": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "type": { "enum": ["true_opponent", "secondary"] },
+          "conflicts_with": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z0-9_]+$" }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "status_markers": {
+      "type": "object",
+      "required": ["high", "low"],
+      "properties": {
+        "high": { "type": "array", "items": { "type": "string" } },
+        "low": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

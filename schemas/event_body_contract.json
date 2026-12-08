@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atonar/schemas/event_body_contract.json",
+  "title": "Event body contract (после генерации) — schema 5.5",
+  "type": "object",
+  "required": [
+    "event_id", "file", "label",
+    "assertions_before", "state_delta_required",
+    "returns_to", "branch_files", "lines", "menu_changes_state"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+    "file": { "type": "string", "pattern": "^std/characters/[a-z0-9_]+/events/[a-z0-9_]+\\.rpy$" },
+    "label": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "assertions_before": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "state_delta_required": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "integer" },
+          { "type": "string", "pattern": "^step_\\d+$" }
+        ]
+      }
+    },
+    "returns_to": { "type": "string", "minLength": 1 },
+    "branch_files": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9_]+\\.rpy$" }
+    },
+    "lines": { "type": "integer", "minimum": 1 },
+    "menu_changes_state": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}

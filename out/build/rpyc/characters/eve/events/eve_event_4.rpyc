@@ -1,0 +1,11 @@
+{
+  "source": "eve_event_4.rpy",
+  "labels": [
+    "eve_event_4"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [],
+  "line_count": 29,
+  "sha256": "e958a579d685bc5f714f26003d142a88634bbefad6b27636fe602b0ea0c4995c"
+}
