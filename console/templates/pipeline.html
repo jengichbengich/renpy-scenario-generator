@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Пайплайн{% endblock %}
+{% set page = 'pipeline' %}
+{% block body %}
+<h2>Пайплайн</h2>
+
+<div class="card">
+  <h3>Стек валиден</h3>
+  {% if status.stack_valid %}
+    <span class="badge frozen">✓ все фазы до текущей заморожены, stale нет</span>
+  {% else %}
+    <span class="badge red" style="background:#d93025">✗ первая проблемная фаза: {{ status.first_problem_phase }}</span>
+  {% endif %}
+</div>
+
+{% if status.stale_phases %}
+<div class="stale-cascade">
+  <h3>Stale-каскад</h3>
+  <ul style="margin:0;padding-left:20px">
+    {% for s in status.stale_phases %}
+      <li><b>Фаза {{ s.phase_id }}</b> — stale. Причина: {{ s.reason }} (с {{ s.since }})</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Фазы</h2>
+  <div class="actions" style="margin-top:0;margin-bottom:12px">
+    <button class="btn primary" onclick="doRegenerateStale()">Перегенерировать все stale</button>
+    <span class="empty">После reject→root / разморозки: stale-фазы перезапускаются по порядку (низ → верх).</span>
+  </div>
+  <table>
+    <thead><tr><th>Фаза</th><th>Название</th><th>Статус</th><th>Произведено</th><th>Когда</th><th>Валидатор</th><th>Действия</th></tr></thead>
+    <tbody>
+    {% for pid, ps in phases.items() %}
+      <tr>
+        <td class="mono">P{{ pid }}</td>
+        <td>{{ ps.phase_name }}</td>
+        <td><span class="badge {{ ps.status }}">{{ ps.status }}</span></td>
+        <td class="mono">{{ ps.produced_by }}</td>
+        <td>{{ ps.produced_at or '—' }}</td>
+        <td>{% if ps.validator_result %}{{ ps.validator_result | tojson }}{% else %}—{% endif %}</td>
+        <td>
+          <button class="btn" onclick="window.location='/phase/{{pid}}'>Открыть</button>
+          <button class="btn" onclick="doRegenerate({{ pid }}, this)">Перегенерировать</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Аудит-лог (последние 20)</h2>
+  {% if audit %}
+    <table>
+      <thead><tr><th>Время</th><th>Актор</th><th>Действие</th><th>Фаза</th><th>Причина</th></tr></thead>
+      <tbody>
+      {% for rec in audit %}
+        <tr>
+          <td class="mono">{{ rec.ts }}</td>
+          <td>{{ rec.actor }}</td>
+          <td><span class="badge validated" style="background:#5f6368;color:#fff">{{ rec.action }}</span></td>
+          <td>P{{ rec.phase_id }}</td>
+          <td>{{ rec.reason or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">Лог пуст — пока нет действий человека.</div>
+  {% endif %}
+</div>
+{% endblock %}

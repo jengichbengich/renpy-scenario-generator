@@ -77,7 +77,7 @@ class SemanticAdvisor(Agent):
 
         genre_combinations = [
             {
-                "external": ["Love", "Status"],
+                "external": ["Love"],
                 "internal": ["Status"],
                 "hybridization": 2,
                 "audit_required": True,

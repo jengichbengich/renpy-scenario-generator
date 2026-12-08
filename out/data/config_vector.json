@@ -11,29 +11,89 @@
   "P1.3": {
     "designing_principle": "дуга Евы построена как серия эскалирующих выборов: каждый выбор повышает потолок отношения и одновременно раскрывает её ложь"
   },
-  "P1.4": {"stakes_ceiling": 3},
-  "P2.1": {"arc_type": "positive"},
-  "P2.2": {"need": "psychological+moral"},
-  "P2.3": {"opposition": "four_corner"},
-  "P2.4": {"unity_of_opposites": 0.8},
-  "P2.5": {"status_games_intensity": 0.6},
-  "P3.1": {"paradigm": "archplot"},
-  "P3.2": {"lines": "forking_path"},
-  "P3.3": {"format": "game"},
-  "P3.4": {"interactive": "branch_bottleneck"},
-  "P4.1": {"genre_external": ["Love"]},
-  "P4.2": {"genre_internal": ["Status"]},
-  "P4.3": {"hybridization": 2, "audit_required": true},
-  "P4.4": {"setting": "realism", "register": "commercial"},
-  "P5.1": {"time_order": "chronological"},
-  "P5.2": {"duration": "scene"},
-  "P5.3": {"frequency": "iterative"},
-  "P5.4": {"focalization": "internal_fixed", "voice": "hetero"},
-  "P5.5": {"facts": "under", "knowledge": "under", "ethics": "under"},
-  "P6.1": {"scene_siquel_ratio": 0.6},
-  "P6.2": {"connector": "but_therefore"},
-  "P6.3": {"subtext_index": 0.7},
-  "P7.1": {"contrast_affinity": 0.5},
-  "P7.2": {"optics": "35mm", "montage": "tonal"},
-  "P7.3": {"audio_contract": "empathetic"}
+  "P1.4": {
+    "stakes_ceiling": 3
+  },
+  "P2.1": {
+    "arc_type": "positive"
+  },
+  "P2.2": {
+    "need": "psychological+moral"
+  },
+  "P2.3": {
+    "opposition": "four_corner"
+  },
+  "P2.4": {
+    "unity_of_opposites": 0.8
+  },
+  "P2.5": {
+    "status_games_intensity": 0.6
+  },
+  "P3.1": {
+    "paradigm": "archplot"
+  },
+  "P3.2": {
+    "lines": "forking_path"
+  },
+  "P3.3": {
+    "format": "game"
+  },
+  "P3.4": {
+    "interactive": "branch_bottleneck"
+  },
+  "P4.1": {
+    "genre_external": [
+      "Love"
+    ]
+  },
+  "P4.2": {
+    "genre_internal": [
+      "Status"
+    ]
+  },
+  "P4.3": {
+    "hybridization": 2,
+    "audit_required": true
+  },
+  "P4.4": {
+    "setting": "realism",
+    "register": "commercial"
+  },
+  "P5.1": {
+    "time_order": "chronological"
+  },
+  "P5.2": {
+    "duration": "scene"
+  },
+  "P5.3": {
+    "frequency": "iterative"
+  },
+  "P5.4": {
+    "focalization": "internal_fixed",
+    "voice": "hetero"
+  },
+  "P5.5": {
+    "facts": "under",
+    "knowledge": "under",
+    "ethics": "under"
+  },
+  "P6.1": {
+    "scene_siquel_ratio": 0.6
+  },
+  "P6.2": {
+    "connector": "but_therefore"
+  },
+  "P6.3": {
+    "subtext_index": 0.7
+  },
+  "P7.1": {
+    "contrast_affinity": 0.5
+  },
+  "P7.2": {
+    "optics": "35mm",
+    "montage": "tonal"
+  },
+  "P7.3": {
+    "audio_contract": "empathetic"
+  }
 }

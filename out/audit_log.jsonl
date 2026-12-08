@@ -1,0 +1,9 @@
+{"ts": "2026-12-08T10:23:04Z", "actor": "human", "action": "freeze", "phase_id": 0, "artifact_hash": null, "reason": null}
+{"ts": "2026-12-08T10:23:04Z", "actor": "human", "action": "freeze", "phase_id": 1, "artifact_hash": null, "reason": null}
+{"ts": "2026-12-08T10:23:04Z", "actor": "human", "action": "freeze", "phase_id": 2, "artifact_hash": null, "reason": null}
+{"ts": "2026-12-08T10:23:04Z", "actor": "human", "action": "freeze", "phase_id": 3, "artifact_hash": null, "reason": null}
+{"ts": "2026-12-08T10:23:04Z", "actor": "human", "action": "freeze", "phase_id": 4, "artifact_hash": null, "reason": null}
+{"ts": "2026-12-08T10:23:04Z", "actor": "human", "action": "unfreeze", "phase_id": 1, "artifact_hash": null, "reason": "cascade test", "stale_marked": [2, 3, 4, 5, 6, 7, 8, 9, 10]}
+{"ts": "2026-12-08T10:24:33Z", "actor": "human", "action": "regenerate", "phase_id": 0, "artifact_hash": null, "reason": "ontology present (seed)"}
+{"ts": "2026-12-08T10:24:39Z", "actor": "human", "action": "regenerate", "phase_id": 0, "artifact_hash": null, "reason": "ontology present (seed)"}
+{"ts": "2026-12-08T10:24:45Z", "actor": "human", "action": "regenerate", "phase_id": 1, "artifact_hash": null, "reason": "CDA candidates regenerated"}

@@ -1,0 +1,640 @@
+{% extends "base.html" %}
+{% block title %}Фаза {{ pid }}{% endblock %}
+{% set page = 'phase' %}
+{% block body %}
+<h2>Фаза {{ pid }} — {{ phase.phase_name }}</h2>
+
+<div class="card">
+  <div class="actions" style="margin-top:0">
+    <span class="badge {{ phase.status }}">{{ phase.status }}</span>
+    {% if phase.artifact_hash %}<span class="mono">{{ phase.artifact_hash[:32] }}…</span>{% endif %}
+    <span class="mono">artifact: {{ phase.artifact_path }}</span>
+    {% if phase.frozen_at %}<span style="color:var(--muted)">заморожено {{ phase.frozen_at }} ({{ phase.frozen_by }})</span>{% endif %}
+    {% if phase.stale_reason %}<span style="color:var(--stale)">stale: {{ phase.stale_reason }}</span>{% endif %}
+  </div>
+
+  <div class="actions">
+    <button class="btn" onclick="doRegenerate({{ pid }}, this)">Перегенерировать</button>
+    <button class="btn primary" onclick="doFreeze({{ pid }}, this)"
+            {% if phase.status == 'frozen' or phase.status == 'stale' or freeze_enabled is false %}disabled{% endif %}>Заморозить</button>
+    <button class="btn danger" onclick="doUnfreeze({{ pid }}, this)" {% if phase.status != 'frozen' %}disabled{% endif %}>Разморозить</button>
+  </div>
+
+  <div class="checks">
+    {% for c in data.checks %}
+      <div class="check"><span class="dot {{ c.status }}"></span><span>{{ c.name }}</span><span class="detail">{{ c.detail }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if pid == 4 %}
+<div class="card">
+  <h2>Граф арки</h2>
+  <p class="empty">Клик по узлу — детали. Колесо мыши — зум. Перетаскивание — пан. Ромб = bottleneck, двойная рамка = финал.</p>
+  <div class="graph-wrap" id="arcGraph">
+    <svg id="arcSvg" viewBox="0 0 1200 500"></svg>
+  </div>
+  <div class="panel" id="nodePanel"><div class="empty">Выберите узел.</div></div>
+</div>
+
+<div class="card">
+  <h2>Validator v1 (8 проверок)</h2>
+  {% if data.report %}
+    <div class="check">
+      <span class="dot {{ 'green' if data.report.green else 'red' }}"></span>
+      <span><b>Итог:</b> {{ 'зелёный' if data.report.green else 'красный' }} ({{ data.report.errors|length }} ошибок, {{ data.report.warnings|length }} предупреждений)</span>
+    </div>
+    {% for e in data.report.errors %}
+      <div class="check"><span class="dot red"></span><span>{{ e }}</span></div>
+    {% endfor %}
+    {% for w in data.report.warnings %}
+      <div class="check"><span class="dot yellow"></span><span>{{ w }}</span></div>
+    {% endfor %}
+    <div class="check"><span class="dot green"></span><span class="detail">metrics: {{ data.report.metrics | tojson }}</span></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Бюджет</h2>
+  {% if data.nodes %}
+    <table>
+      <thead><tr><th>Параметр</th><th>Текущее</th><th>Лимит</th><th>Статус</th></tr></thead>
+      <tbody>
+        <tr><td>max_branches_per_node</td><td>2 (макс в арке)</td><td>{{ data.report.metrics.get('branch_cost_ratio') if data.report else '—' }}</td><td class="mono">—</td></tr>
+      </tbody>
+    </table>
+  {% endif %}
+  <h3>Bottleneck'ы (одобрение точек слияния)</h3>
+  <p class="empty">Оператор подтверждает, что эти события — точки слияния веток. Одобрённый набор сохраняется в консоли.</p>
+  <div class="checks" id="bottleneckList">
+    {% for n in data.bottlenecks %}
+      <label style="display:flex;gap:10px;align-items:center;font-size:14px">
+        <input type="checkbox" name="bottleneck" value="{{ n.id }}"
+               {% if n.id in data.approved_bottlenecks %}checked{% endif %}>
+        <span>{{ n.id }} (index {{ n.index }})</span>
+        <span class="detail">точка слияния</span>
+      </label>
+    {% endfor %}
+  </div>
+  <div class="actions">
+    <button class="btn" onclick="doApproveBottlenecks()">Одобрить bottleneck'ы</button>
+  </div>
+</div>
+<script>
+function doApproveBottlenecks(){
+  const ids = Array.from(document.querySelectorAll('input[name="bottleneck"]:checked')).map(c=>c.value);
+  fetch('/api/approve-bottlenecks/{{ pid }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bottleneck_ids:ids})})
+    .then(r=>r.json()).then(d=>{ if(d.error){alert('Ошибка: '+d.error);} else {alert('Одобрено: '+d.approved.join(', '));} location.reload(); })
+    .catch(e=>alert('net: '+e));
+}
+</script>
+
+<script>
+const NODES = {{ data.nodes | tojson }};
+const EDGES = {{ data.edges | tojson }};
+const svg = document.getElementById('arcSvg');
+let viewTransform = {x: 0, y: 0, scale: 1};
+let dragging = false, lastX, lastY;
+
+function layoutNodes() {
+  const W = 1200, H = 500;
+  const n = NODES.length;
+  const pos = {};
+  NODES.forEach((nd, i) => {
+    // Layer by index (horizontal). Spread vertically for branches.
+    const col = (nd.index - 1) / Math.max(n - 1, 1);
+    const x = 60 + col * (W - 120);
+    const y = H / 2;
+    pos[nd.id] = {x, y};
+  });
+  return pos;
+}
+
+function render() {
+  const pos = layoutNodes();
+  svg.innerHTML = '';
+  // Edges
+  EDGES.forEach(e => {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) return;
+    const midX = (a.x + b.x) / 2;
+    const d = `M ${a.x} ${a.y} C ${midX} ${a.y - 30}, ${midX} ${b.y + 30}, ${b.x} ${b.y}`;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'edge');
+    svg.appendChild(path);
+  });
+  // Nodes
+  NODES.forEach(nd => {
+    const p = pos[nd.id];
+    if (!p) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'node');
+    g.setAttribute('data-bottleneck', nd.is_bottleneck ? 'true' : 'false');
+    g.setAttribute('data-final', nd.is_final ? 'true' : 'false');
+    g.setAttribute('data-id', nd.id);
+    const size = 16 + nd.n_branches * 4; // size by out-degree
+    const r = size / 2;
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', p.x);
+    circle.setAttribute('cy', p.y);
+    circle.setAttribute('r', r);
+    circle.setAttribute('fill', nd.is_bottleneck ? '#1a73e8' : (nd.is_final ? '#d93025' : '#4285f4'));
+    circle.setAttribute('stroke', nd.is_final ? '#d93025' : '#fff');
+    if (nd.is_final) { circle.setAttribute('stroke-width', '3'); }
+    g.appendChild(circle);
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', p.x);
+    label.setAttribute('y', p.y + 4);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('fill', '#fff');
+    label.textContent = nd.index;
+    g.appendChild(label);
+    // id label below
+    const idLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    idLabel.setAttribute('x', p.x);
+    idLabel.setAttribute('y', p.y + r + 14);
+    idLabel.setAttribute('text-anchor', 'middle');
+    idLabel.setAttribute('fill', '#5f6368');
+    idLabel.setAttribute('font-size', '10');
+    idLabel.textContent = nd.id;
+    g.appendChild(idLabel);
+    g.addEventListener('click', () => selectNode(nd));
+    svg.appendChild(g);
+  });
+  applyTransform();
+}
+
+function applyTransform() {
+  svg.setAttribute('viewBox', `0 0 1200 500`);
+  // Wrap in a <g> transform for pan/zoom
+  // (simplified: use CSS transform on the whole svg content)
+}
+
+function selectNode(nd) {
+  const panel = document.getElementById('nodePanel');
+  const branches = (nd.branches && nd.branches.length)
+    ? `<div class="check"><span class="dot green"></span><span>branches</span><span class="detail">${nd.branches.map(b=>b.id+' → '+b.merges_to).join(', ')}</span></div>`
+    : '';
+  panel.innerHTML = `
+    <h3>${nd.id} (index ${nd.index})</h3>
+    <div class="check"><span class="dot green"></span><span>entry_gate</span><span class="detail">${JSON.stringify(nd.entry_gate)}</span></div>
+    <div class="check"><span class="dot green"></span><span>local_goal</span><span class="detail">${nd.local_goal}</span></div>
+    <div class="check"><span class="dot green"></span><span>state_delta_out</span><span class="detail">${JSON.stringify(nd.state_delta_out)}</span></div>
+    ${branches}
+    <div class="check"><span class="dot green"></span><span>is_bottleneck: ${nd.is_bottleneck ? 'да' : 'нет'} | is_final: ${nd.is_final ? 'да' : 'нет'} | branches: ${nd.n_branches}</span></div>
+  `;
+}
+
+function initGraph() {
+  render();
+  const wrap = document.getElementById('arcGraph');
+  // Zoom on wheel
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    viewTransform.scale *= (e.deltaY > 0 ? 0.9 : 1.1);
+    viewTransform.scale = Math.max(0.5, Math.min(3, viewTransform.scale));
+    svg.style.transform = `scale(${viewTransform.scale})`;
+    svg.style.transformOrigin = 'center center';
+  }, {passive: false});
+}
+document.addEventListener('DOMContentLoaded', initGraph);
+</script>
+{% endif %}
+
+{% if pid == 5 %}
+<div class="card">
+  <h2>События (approve / reject → корень)</h2>
+  <p class="empty">Нет редактора .rpy — только approve и reject. Событие с delta_match=false или menu_changes_state=false не может быть approve. Список виртуализирован (рендерится только видимое окно строк).</p>
+  <div class="graph-wrap" id="eventListWrap" style="max-height:400px;overflow-y:auto;">
+    <table id="eventTable">
+      <thead><tr><th>event_id</th><th>file</th><th>delta_match</th><th>menu_changes_state</th><th>is_final</th><th>Действия</th></tr></thead>
+      <tbody id="eventBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const EVENT_ROWS = {{ data.events | tojson }};
+(function() {
+  const body = document.getElementById('eventBody');
+  const wrap = document.getElementById('eventListWrap');
+  const ROW_H = 40;          // fixed row height (px) for virtualization
+  const BUFFER = 5;          // rows to render above/below the viewport
+  const total = EVENT_ROWS.length;
+  let top = 0;
+
+  function realRow(ev) {
+    return `
+      <tr>
+        <td class="mono">${ev.event_id}</td>
+        <td class="mono">${ev.file}</td>
+        <td><span class="badge ${ev.delta_match ? 'frozen' : 'rejected'}">${ev.delta_match ? 'да' : 'нет'}</span></td>
+        <td><span class="badge ${ev.menu_changes_state ? 'frozen' : 'rejected'}">${ev.menu_changes_state ? 'да' : 'нет'}</span></td>
+        <td>${ev.is_final ? 'да' : 'нет'}</td>
+        <td>
+          <button class="btn" data-approve="${ev.event_id}" ${(!ev.delta_match || !ev.menu_changes_state) ? 'disabled' : ''}>approve</button>
+          <button class="btn danger" data-reject4="${ev.event_id}">reject → P4</button>
+          <button class="btn danger" data-reject3="${ev.event_id}">reject → P3</button>
+        </td>
+      </tr>`;
+  }
+
+  function render() {
+    const h = wrap.scrollHeight || 400;
+    const visible = Math.ceil(h / ROW_H) + BUFFER * 2;
+    const first = Math.max(0, Math.floor(top / ROW_H));
+    const last = Math.min(total - 1, first + visible);
+    // Keep the total row count constant so the scroll range is stable:
+    // only the visible window carries content, the rest are empty placeholders.
+    let html = '';
+    for (let i = 0; i < total; i++) {
+      if (i < first || i > last) {
+        html += '<tr class="virtual-placeholder"><td colspan="6" style="height:' + ROW_H + 'px"></td></tr>';
+      } else {
+        html += realRow(EVENT_ROWS[i]);
+      }
+    }
+    body.innerHTML = html;
+  }
+
+  wrap.addEventListener('scroll', () => {
+    top = wrap.scrollTop;
+    render();
+  });
+  render();
+
+  body.addEventListener('click', e => {
+    const approve = e.target.closest('[data-approve]');
+    if (approve) { doApprove(approve.dataset.approve, approve); return; }
+    const r4 = e.target.closest('[data-reject4]');
+    if (r4) { doRejectToRoot(r4.dataset.reject4, 4, r4); return; }
+    const r3 = e.target.closest('[data-reject3]');
+    if (r3) { doRejectToRoot(r3.dataset.reject3, 3, r3); return; }
+  });
+})();
+</script>
+{% endif %}
+
+{% if pid == 6 %}
+<div class="card">
+  <h2>Branch review</h2>
+  <p class="empty">Каждая ветка из плана должна существовать в *_branches.rpy и прыгать в merges_to. Нет редактора .rpy — только сверка план vs файл.</p>
+  <div class="checks">
+    {% for c in data.checks %}
+      <div class="check"><span class="dot {{ c.status }}"></span><span>{{ c.name }}</span><span class="detail">{{ c.detail }}</span></div>
+    {% endfor %}
+  </div>
+  <table>
+    <thead><tr><th>event</th><th>file</th><th>branches (plan)</th><th>missing</th><th>extra</th><th>jumps ok</th></tr></thead>
+    <tbody>
+    {% for br in data.branches %}
+      <tr>
+        <td class="mono">{{ br.event_id }}</td>
+        <td class="mono">{{ br.file }}</td>
+        <td class="mono">{{ br.branches|map(attribute='id')|join(', ') }}</td>
+        <td class="mono">{{ br.missing|join(', ') or '—' }}</td>
+        <td class="mono">{{ br.extra|join(', ') or '—' }}</td>
+        <td><span class="badge {{ 'frozen' if br.jump_ok else 'rejected' }}">{{ 'да' if br.jump_ok else 'нет' }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if pid == 7 %}
+<div class="card">
+  <h2>Triggers + saliency</h2>
+  <p class="empty">Каждое событие должно иметь зарегистрированный триггер с ненулевой saliency. Saliency должна быть монотонной по индексу арки (bottleneck — буст).</p>
+  <div class="checks">
+    {% for c in data.checks %}
+      <div class="check"><span class="dot {{ c.status }}"></span><span>{{ c.name }}</span><span class="detail">{{ c.detail }}</span></div>
+    {% endfor %}
+  </div>
+  <table>
+    <thead><tr><th>event</th><th>index</th><th>saliency</th><th>bottleneck</th></tr></thead>
+    <tbody>
+    {% for t in data.triggers %}
+      <tr>
+        <td class="mono">{{ t.event_id }}</td>
+        <td>{{ t.index }}</td>
+        <td class="mono">{{ t.saliency if t.saliency is not none else '—' }}</td>
+        <td><span class="badge {{ 'frozen' if t.is_bottleneck else 'draft' }}">{{ 'да' if t.is_bottleneck else 'нет' }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if pid == 9 %}
+<div class="card">
+  <h2>Перевод (std → std_ru)</h2>
+  <p class="empty">Каждый .rpy в out/std должен иметь перевод в out/std_ru с той же структурой (количество label).</p>
+  <div class="checks">
+    {% for c in data.checks %}
+      <div class="check"><span class="dot {{ c.status }}"></span><span>{{ c.name }}</span><span class="detail">{{ c.detail }}</span></div>
+    {% endfor %}
+  </div>
+  <table>
+    <thead><tr><th>file</th><th>std size</th><th>ru size</th><th>labels std</th><th>labels ru</th><th>struct ok</th></tr></thead>
+    <tbody>
+    {% for f in data.files %}
+      <tr>
+        <td class="mono">{{ f.rel }}</td>
+        <td>{{ f.size_std }}</td>
+        <td>{{ f.size_ru }}</td>
+        <td>{{ f.labels_std }}</td>
+        <td>{{ f.labels_ru }}</td>
+        <td><span class="badge {{ 'frozen' if f.struct_ok else 'rejected' }}">{{ 'да' if f.struct_ok else 'нет' }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if pid == 8 %}
+<div class="card">
+  <h2>Отчёт аудита</h2>
+  <div class="check">
+    <span class="dot {{ 'green' if data.green else 'red' }}"></span>
+    <span><b>Аудит зелёный:</b> {{ 'да' if data.green else 'нет' }}</span>
+  </div>
+  {% if data.findings %}
+    <table>
+      <thead><tr><th>check</th><th>severity</th><th>root_phase</th><th>description</th><th>Действие</th></tr></thead>
+      <tbody>
+      {% for f in data.findings %}
+        <tr>
+          <td class="mono">{{ f.check_name }}</td>
+          <td><span class="badge {{ f.severity }}">{{ f.severity }}</span></td>
+          <td>P{{ f.root_phase }}</td>
+          <td>{{ f.description }}</td>
+          <td><button class="btn danger" onclick="doRejectToRoot('', {{ f.root_phase }}, this)">Вернуть в P{{ f.root_phase }}</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">Нет дефектов.</div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if pid == 10 %}
+<div class="card">
+  <h2>Сборка (.rpy → .rpyc → .rpa → zip)</h2>
+  <div class="actions" style="margin-bottom:16px">
+    <button class="btn primary" onclick="(function(){fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(d=>{alert('Сборка: '+(d.ok?'OK':'FAIL '+(d.error||'')));location.reload();}).catch(e=>alert('net: '+e))})()">Собрать</button>
+    <button class="btn" onclick="(function(){fetch('/api/smoke-test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(d=>{alert('Smoke-тест: '+(d.ok?'OK':'FAIL — нет триггеров: '+JSON.stringify(d.missing_triggers)));}).catch(e=>alert('net: '+e))})()">Запустить smoke-тест</button>
+  </div>
+  <table>
+    <thead><tr><th>Файл</th><th>Размер (KB)</th></tr></thead>
+    <tbody>
+    {% for f in data.files %}
+      <tr><td class="mono">{{ f.name }}</td><td>{{ f.size_kb }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if pid == 2 %}
+<div class="card">
+  <h2>Граф комнат</h2>
+  <p class="empty">Клик по узлу — детали. Колесо мыши — зум. Перетаскивание — пан.</p>
+  <div class="graph-wrap" id="worldGraph">
+    <svg id="worldSvg" viewBox="0 0 800 400"></svg>
+  </div>
+  <div class="panel" id="worldPanel"><div class="empty">Выберите узел.</div></div>
+</div>
+
+<script>
+const WNODES = {{ data.nodes | tojson }};
+const WEDGES = {{ data.edges | tojson }};
+(function() {
+  const svg = document.getElementById('worldSvg');
+  const wrap = document.getElementById('worldGraph');
+  const W = 800, H = 400;
+  const pos = {};
+  const n = WNODES.length;
+  WNODES.forEach((nd, i) => {
+    // Radial layout around center.
+    const ang = (i / Math.max(n, 1)) * Math.PI * 2 - Math.PI / 2;
+    const r = 130;
+    pos[nd.id] = {x: W / 2 + r * Math.cos(ang), y: H / 2 + r * Math.sin(ang)};
+  });
+  let viewTransform = {x: 0, y: 0, scale: 1};
+  let dragging = false, lastX, lastY;
+
+  function render() {
+    svg.innerHTML = '';
+    WEDGES.forEach(e => {
+      const a = pos[e.from], b = pos[e.to];
+      if (!a || !b) return;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M ${a.x} ${a.y} L ${b.x} ${b.y}`);
+      p.setAttribute('class', 'edge');
+      svg.appendChild(p);
+    });
+    WNODES.forEach(nd => {
+      const p = pos[nd.id];
+      if (!p) return;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'node');
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 18);
+      c.setAttribute('fill', nd.map_type === 'REAL_LIFE' ? '#1a73e8' : '#4285f4');
+      c.setAttribute('stroke', '#fff');
+      g.appendChild(c);
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', p.x); label.setAttribute('y', p.y + 4);
+      label.setAttribute('text-anchor', 'middle'); label.setAttribute('fill', '#fff');
+      label.textContent = nd.id;
+      g.appendChild(label);
+      g.addEventListener('click', () => {
+        const panel = document.getElementById('worldPanel');
+        panel.innerHTML = `<h3>${nd.id}</h3>
+          <div class="check"><span class="dot green"></span><span>map_type</span><span class="detail">${nd.map_type}</span></div>
+          <div class="check"><span class="dot green"></span><span>present_characters</span><span class="detail">${JSON.stringify(nd.present)}</span></div>`;
+      });
+      svg.appendChild(g);
+    });
+    applyTransform();
+  }
+
+  function applyTransform() {
+    svg.style.transform = `translate(${viewTransform.x}px, ${viewTransform.y}px) scale(${viewTransform.scale})`;
+    svg.style.transformOrigin = '0 0';
+  }
+
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    viewTransform.scale *= (e.deltaY > 0 ? 0.9 : 1.1);
+    viewTransform.scale = Math.max(0.5, Math.min(3, viewTransform.scale));
+    applyTransform();
+  }, {passive: false});
+
+  svg.addEventListener('mousedown', e => {
+    dragging = true;
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    viewTransform.x += (e.clientX - lastX);
+    viewTransform.y += (e.clientY - lastY);
+    lastX = e.clientX; lastY = e.clientY;
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => { dragging = false; });
+
+  render();
+})();
+</script>
+{% endif %}
+
+{% if pid == 3 %}
+<div class="card">
+  <h2>Four-Corner (оппоненты)</h2>
+  <p class="empty">Клик по узлу — детали. Колесо мыши — зум. Перетаскивание — пан.</p>
+  <div class="graph-wrap" id="cornerGraph">
+    <svg id="cornerSvg" viewBox="0 0 800 400"></svg>
+  </div>
+  <div class="panel" id="cornerPanel"><div class="empty">Выберите узел.</div></div>
+</div>
+
+<script>
+const CNODES = {{ data.nodes | tojson }};
+const CEDGES = {{ data.edges | tojson }};
+(function() {
+  const svg = document.getElementById('cornerSvg');
+  const wrap = document.getElementById('cornerGraph');
+  const W = 800, H = 400;
+  const pos = {};
+  const n = CNODES.length;
+  CNODES.forEach((nd, i) => {
+    const ang = (i / Math.max(n, 1)) * Math.PI * 2 - Math.PI / 2;
+    const r = 130;
+    pos[nd.id] = {x: W / 2 + r * Math.cos(ang), y: H / 2 + r * Math.sin(ang)};
+  });
+  let viewTransform = {x: 0, y: 0, scale: 1};
+  let dragging = false, lastX, lastY;
+
+  function render() {
+    svg.innerHTML = '';
+    CEDGES.forEach(e => {
+      const a = pos[e.from], b = pos[e.to];
+      if (!a || !b) return;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M ${a.x} ${a.y} L ${b.x} ${b.y}`);
+      p.setAttribute('class', 'edge');
+      svg.appendChild(p);
+    });
+    CNODES.forEach(nd => {
+      const p = pos[nd.id];
+      if (!p) return;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'node');
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 18);
+      c.setAttribute('fill', nd.type === 'true_opponent' ? '#d93025' : '#4285f4');
+      c.setAttribute('stroke', '#fff');
+      g.appendChild(c);
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', p.x); label.setAttribute('y', p.y + 4);
+      label.setAttribute('text-anchor', 'middle'); label.setAttribute('fill', '#fff');
+      label.textContent = nd.id;
+      g.appendChild(label);
+      g.addEventListener('click', () => {
+        const panel = document.getElementById('cornerPanel');
+        panel.innerHTML = `<h3>${nd.id}</h3>
+          <div class="check"><span class="dot green"></span><span>type</span><span class="detail">${nd.type}</span></div>`;
+      });
+      svg.appendChild(g);
+    });
+    applyTransform();
+  }
+
+  function applyTransform() {
+    svg.style.transform = `translate(${viewTransform.x}px, ${viewTransform.y}px) scale(${viewTransform.scale})`;
+    svg.style.transformOrigin = '0 0';
+  }
+
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    viewTransform.scale *= (e.deltaY > 0 ? 0.9 : 1.1);
+    viewTransform.scale = Math.max(0.5, Math.min(3, viewTransform.scale));
+    applyTransform();
+  }, {passive: false});
+
+  svg.addEventListener('mousedown', e => {
+    dragging = true;
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    viewTransform.x += (e.clientX - lastX);
+    viewTransform.y += (e.clientY - lastY);
+    lastX = e.clientX; lastY = e.clientY;
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => { dragging = false; });
+
+  render();
+})();
+</script>
+{% endif %}
+
+{% if pid == 1 %}
+<div class="card">
+  <h2>CDA / Controlling idea / Genre — выбор оператора</h2>
+  <p class="empty">SemanticAdvisor предлагает варианты. Оператор выбирает один CDA, одну controlling idea и одну комбинацию жанров — это становится замороженным config_vector.json.</p>
+  <div class="card" style="margin-top:12px">
+    <h3>CDA (controlling debatable assertion)</h3>
+    <select id="cdaSelect" style="width:100%;padding:8px;font-size:13px;margin-bottom:10px">
+      {% for c in data.cda_candidates %}
+        <option value="{{ loop.index0 }}">{{ c.cda }} — irony: {{ c.irony_level }}, balanced: {{ 'да' if c.sides_balanced else 'нет' }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Controlling idea (Value + Cause)</h3>
+    <select id="ciSelect" style="width:100%;padding:8px;font-size:13px;margin-bottom:10px">
+      {% for c in data.controlling_idea_candidates %}
+        <option value="{{ loop.index0 }}">{{ c.value }} — из-за: {{ c.cause }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Genre combination</h3>
+    <select id="genreSelect" style="width:100%;padding:8px;font-size:13px;margin-bottom:10px">
+      {% for c in data.genre_combinations %}
+        <option value="{{ loop.index0 }}">{{ c.external|join(', ') }} + {{ c.internal|join(', ') }} (hybrid={{ c.hybridization }}, audit: {{ 'да' if c.audit_required else 'нет' }}) — {{ c.risk }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="actions">
+    <button class="btn primary" onclick="doSelectCda(this)">Применить выбор</button>
+  </div>
+</div>
+<script>
+function doSelectCda(){
+  const cda = document.getElementById('cdaSelect').value;
+  const ci = document.getElementById('ciSelect').value;
+  const genre = document.getElementById('genreSelect').value;
+  fetch('/api/select-cda',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cda_index:parseInt(cda),controlling_idea_index:parseInt(ci),genre_index:parseInt(genre)})})
+    .then(r=>r.json()).then(d=>{ if(d.error){alert('Ошибка: '+d.error);} else {alert('Готово: config_vector.json обновлён');} location.reload(); })
+    .catch(e=>alert('net: '+e));
+}
+</script>
+{% endif %}
+
+{% if pid == 0 %}
+<div class="card">
+  <h2>Дерево переменных (state_schema.json)</h2>
+  <p class="empty">Семантика каждой переменной из поля semantics. Пустая — красный флаг.</p>
+</div>
+{% endif %}
+{% endblock %}

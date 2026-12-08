@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Аудит-лог{% endblock %}
+{% set page = 'audit' %}
+{% block body %}
+<h2>Аудит-лог (полный)</h2>
+
+<div class="card">
+  <div class="actions" style="margin-bottom:16px">
+    <input type="text" id="filterAction" placeholder="фильтр по действию" onkeyup="applyFilter()" style="padding:6px;border:1px solid var(--border);border-radius:6px;margin-right:8px">
+    <select id="filterPhase" onchange="applyFilter()" style="padding:6px;border:1px solid var(--border);border-radius:6px;margin-right:8px">
+      <option value="">все фазы</option>
+      {% for pid in range(11) %}<option value="{{ pid }}">P{{ pid }}</option>{% endfor %}
+    </select>
+    <button class="btn" onclick="location.reload()">Обновить</button>
+  </div>
+  {% if records %}
+    <table>
+      <thead><tr><th>#</th><th>Время</th><th>Актор</th><th>Действие</th><th>Фаза</th><th>Хеш артефакта</th><th>Причина</th><th>Stale</th></tr></thead>
+      <tbody id="logBody">
+      {% for rec in records %}
+        <tr data-action="{{ rec.action }}" data-phase="{{ rec.phase_id }}">
+          <td>{{ loop.index0 }}</td>
+          <td class="mono">{{ rec.ts }}</td>
+          <td>{{ rec.actor }}</td>
+          <td><span class="badge validated" style="background:#5f6368;color:#fff">{{ rec.action }}</span></td>
+          <td>P{{ rec.phase_id }}</td>
+          <td class="mono">{{ rec.artifact_hash or '—' }}</td>
+          <td>{{ rec.reason or '—' }}</td>
+          <td class="mono">{{ rec.stale_marked or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">Лог пуст.</div>
+  {% endif %}
+</div>
+<script>
+function applyFilter() {
+  const a = document.getElementById('filterAction').value.toLowerCase();
+  const p = document.getElementById('filterPhase').value;
+  const rows = document.querySelectorAll('#logBody tr');
+  rows.forEach(r => {
+    const rowAction = r.dataset.action || '';
+    const rowPhase = r.dataset.phase || '';
+    const matchA = !a || rowAction.toLowerCase().includes(a);
+    const matchP = p === '' || rowPhase === p;
+    r.style.display = (matchA && matchP) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}
