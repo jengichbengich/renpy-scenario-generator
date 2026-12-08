@@ -92,39 +92,69 @@ function doApproveBottlenecks(){
 <script>
 const NODES = {{ data.nodes | tojson }};
 const EDGES = {{ data.edges | tojson }};
+const VIOLATIONS = {{ (data.report.errors or []) | tojson }};
 const svg = document.getElementById('arcSvg');
+const W = 1200, H = 500;
 let viewTransform = {x: 0, y: 0, scale: 1};
 let dragging = false, lastX, lastY;
 
+// Which node IDs appear in any validator v1 error/warning message.
+const violatingIds = new Set();
+VIOLATIONS.forEach(msg => {
+  const m = String(msg).match(/event\s+([A-Z_0-9]+)/i);
+  if (m) violatingIds.add(m[1]);
+});
+
+// Layered layout: each event's index is a horizontal layer (column). The main
+// linear chain sits on the centre line; branch events (which fan out to merge
+// targets) are offset upward so their merge edges read as distinct arcs. This
+// gives a proper "layout by layers" rather than a flat row.
 function layoutNodes() {
-  const W = 1200, H = 500;
   const n = NODES.length;
   const pos = {};
-  NODES.forEach((nd, i) => {
-    // Layer by index (horizontal). Spread vertically for branches.
+  NODES.forEach(nd => {
     const col = (nd.index - 1) / Math.max(n - 1, 1);
     const x = 60 + col * (W - 120);
-    const y = H / 2;
+    // Branching events sit above the centre line; their merge edges then arc
+    // back down to the bottleneck on the centre line. Linear/final events stay
+    // on the centre line so the main chain is a straight spine.
+    const y = nd.n_branches > 0 ? H / 2 - 70 : H / 2;
     pos[nd.id] = {x, y};
   });
   return pos;
 }
 
+// Is this edge a branch-merge edge (from a branching event to a later bottleneck)?
+function isBranchEdge(e) {
+  const fromNode = NODES.find(nd => nd.id === e.from);
+  return fromNode && fromNode.n_branches > 0;
+}
+
 function render() {
   const pos = layoutNodes();
-  svg.innerHTML = '';
-  // Edges
+  const content = document.getElementById('arcContent');
+  if (content) content.innerHTML = '';
+  // Edges first (under nodes).
   EDGES.forEach(e => {
     const a = pos[e.from], b = pos[e.to];
     if (!a || !b) return;
-    const midX = (a.x + b.x) / 2;
-    const d = `M ${a.x} ${a.y} C ${midX} ${a.y - 30}, ${midX} ${b.y + 30}, ${b.x} ${b.y}`;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', d);
-    path.setAttribute('class', 'edge');
-    svg.appendChild(path);
+    const isBranch = isBranchEdge(e);
+    if (isBranch) {
+      // Branch-merge edge: arc that bows above the centre line.
+      const midX = (a.x + b.x) / 2;
+      const d = `M ${a.x} ${a.y} C ${midX} ${a.y - 40}, ${midX} ${b.y - 40}, ${b.x} ${b.y}`;
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'edge branch-edge');
+    } else {
+      // Linear edge: straight spine.
+      const d = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'edge linear-edge');
+    }
+    content.appendChild(path);
   });
-  // Nodes
+  // Nodes.
   NODES.forEach(nd => {
     const p = pos[nd.id];
     if (!p) return;
@@ -132,22 +162,56 @@ function render() {
     g.setAttribute('class', 'node');
     g.setAttribute('data-bottleneck', nd.is_bottleneck ? 'true' : 'false');
     g.setAttribute('data-final', nd.is_final ? 'true' : 'false');
+    if (violatingIds.has(nd.id)) g.setAttribute('data-violation', 'true');
     g.setAttribute('data-id', nd.id);
     const size = 16 + nd.n_branches * 4; // size by out-degree
     const r = size / 2;
-    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    circle.setAttribute('cx', p.x);
-    circle.setAttribute('cy', p.y);
-    circle.setAttribute('r', r);
-    circle.setAttribute('fill', nd.is_bottleneck ? '#1a73e8' : (nd.is_final ? '#d93025' : '#4285f4'));
-    circle.setAttribute('stroke', nd.is_final ? '#d93025' : '#fff');
-    if (nd.is_final) { circle.setAttribute('stroke-width', '3'); }
-    g.appendChild(circle);
+    const fill = nd.is_bottleneck ? '#1a73e8' : (nd.is_final ? '#d93025' : '#4285f4');
+    const stroke = violatingIds.has(nd.id) ? '#ff0000' : (nd.is_final ? '#d93025' : '#fff');
+    const strokeWidth = violatingIds.has(nd.id) ? 4 : (nd.is_final ? 3 : 1.5);
+    let shape;
+    if (nd.is_bottleneck) {
+      // Diamond.
+      shape = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      shape.setAttribute('points', `${p.x},${p.y - r} ${p.x + r},${p.y} ${p.x},${p.y + r} ${p.x - r},${p.y}`);
+      shape.setAttribute('fill', fill);
+      shape.setAttribute('stroke', stroke);
+      shape.setAttribute('stroke-width', strokeWidth);
+    } else if (nd.is_final) {
+      // Double frame: two concentric circles.
+      const outer = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      outer.setAttribute('cx', p.x);
+      outer.setAttribute('cy', p.y);
+      outer.setAttribute('r', r);
+      outer.setAttribute('fill', fill);
+      outer.setAttribute('stroke', stroke);
+      outer.setAttribute('stroke-width', strokeWidth);
+      const inner = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      inner.setAttribute('cx', p.x);
+      inner.setAttribute('cy', p.y);
+      inner.setAttribute('r', r - 5);
+      inner.setAttribute('fill', 'none');
+      inner.setAttribute('stroke', '#fff');
+      inner.setAttribute('stroke-width', '1.5');
+      g.appendChild(outer);
+      g.appendChild(inner);
+    } else {
+      shape = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      shape.setAttribute('cx', p.x);
+      shape.setAttribute('cy', p.y);
+      shape.setAttribute('r', r);
+      shape.setAttribute('fill', fill);
+      shape.setAttribute('stroke', stroke);
+      shape.setAttribute('stroke-width', strokeWidth);
+    }
+    if (shape) g.appendChild(shape);
     const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     label.setAttribute('x', p.x);
     label.setAttribute('y', p.y + 4);
     label.setAttribute('text-anchor', 'middle');
     label.setAttribute('fill', '#fff');
+    label.setAttribute('font-size', '11');
+    label.setAttribute('font-weight', 'bold');
     label.textContent = nd.index;
     g.appendChild(label);
     // id label below
@@ -155,20 +219,23 @@ function render() {
     idLabel.setAttribute('x', p.x);
     idLabel.setAttribute('y', p.y + r + 14);
     idLabel.setAttribute('text-anchor', 'middle');
-    idLabel.setAttribute('fill', '#5f6368');
+    idLabel.setAttribute('fill', violatingIds.has(nd.id) ? '#d93025' : '#5f6368');
     idLabel.setAttribute('font-size', '10');
     idLabel.textContent = nd.id;
     g.appendChild(idLabel);
     g.addEventListener('click', () => selectNode(nd));
-    svg.appendChild(g);
+    content.appendChild(g);
   });
   applyTransform();
 }
 
 function applyTransform() {
-  svg.setAttribute('viewBox', `0 0 1200 500`);
-  // Wrap in a <g> transform for pan/zoom
-  // (simplified: use CSS transform on the whole svg content)
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const g = document.getElementById('arcContent');
+  if (g) {
+    g.setAttribute('transform',
+      `translate(${viewTransform.x * viewTransform.scale}, ${viewTransform.y * viewTransform.scale}) scale(${viewTransform.scale})`);
+  }
 }
 
 function selectNode(nd) {
@@ -176,8 +243,12 @@ function selectNode(nd) {
   const branches = (nd.branches && nd.branches.length)
     ? `<div class="check"><span class="dot green"></span><span>branches</span><span class="detail">${nd.branches.map(b=>b.id+' → '+b.merges_to).join(', ')}</span></div>`
     : '';
+  const violation = violatingIds.has(nd.id)
+    ? `<div class="check"><span class="dot red"></span><span>⚠ нарушение Validator v1</span><span class="detail">узел выделен красным</span></div>`
+    : '';
   panel.innerHTML = `
     <h3>${nd.id} (index ${nd.index})</h3>
+    ${violation}
     <div class="check"><span class="dot green"></span><span>entry_gate</span><span class="detail">${JSON.stringify(nd.entry_gate)}</span></div>
     <div class="check"><span class="dot green"></span><span>local_goal</span><span class="detail">${nd.local_goal}</span></div>
     <div class="check"><span class="dot green"></span><span>state_delta_out</span><span class="detail">${JSON.stringify(nd.state_delta_out)}</span></div>
@@ -187,16 +258,40 @@ function selectNode(nd) {
 }
 
 function initGraph() {
+  // Wrap all SVG content in a group so pan/zoom transforms the drawing, not the
+  // viewBox.
+  const content = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  content.setAttribute('id', 'arcContent');
+  svg.appendChild(content);
+  // Re-render into the group.
+  const renderInto = () => { render(); };
   render();
   const wrap = document.getElementById('arcGraph');
-  // Zoom on wheel
+  // Zoom on wheel (about the pointer).
   wrap.addEventListener('wheel', e => {
     e.preventDefault();
-    viewTransform.scale *= (e.deltaY > 0 ? 0.9 : 1.1);
-    viewTransform.scale = Math.max(0.5, Math.min(3, viewTransform.scale));
-    svg.style.transform = `scale(${viewTransform.scale})`;
-    svg.style.transformOrigin = 'center center';
+    const factor = (e.deltaY > 0 ? 0.9 : 1.1);
+    viewTransform.scale = Math.max(0.5, Math.min(3, viewTransform.scale * factor));
+    applyTransform();
   }, {passive: false});
+  // Pan on mouse drag.
+  wrap.addEventListener('mousedown', e => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const dx = (e.clientX - lastX) / viewTransform.scale;
+    const dy = (e.clientY - lastY) / viewTransform.scale;
+    viewTransform.x += dx;
+    viewTransform.y += dy;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    applyTransform();
+  });
+  document.addEventListener('mouseup', () => { dragging = false; });
 }
 document.addEventListener('DOMContentLoaded', initGraph);
 </script>
@@ -205,10 +300,10 @@ document.addEventListener('DOMContentLoaded', initGraph);
 {% if pid == 5 %}
 <div class="card">
   <h2>События (approve / reject → корень)</h2>
-  <p class="empty">Нет редактора .rpy — только approve и reject. Событие с delta_match=false или menu_changes_state=false не может быть approve. Список виртуализирован (рендерится только видимое окно строк).</p>
+  <p class="empty">Нет редактора .rpy — только approve и reject. Событие с delta_match=false или changes_state=false не может быть approve (changes_state = меню меняет состояние ИЛИ блок дельты непустой). Список виртуализирован (рендерится только видимое окно строк).</p>
   <div class="graph-wrap" id="eventListWrap" style="max-height:400px;overflow-y:auto;">
     <table id="eventTable">
-      <thead><tr><th>event_id</th><th>file</th><th>delta_match</th><th>menu_changes_state</th><th>is_final</th><th>Действия</th></tr></thead>
+      <thead><tr><th>event_id</th><th>file</th><th>delta_match</th><th>menu_changes_state</th><th>changes_state</th><th>is_final</th><th>Действия</th></tr></thead>
       <tbody id="eventBody"></tbody>
     </table>
   </div>
@@ -231,9 +326,10 @@ const EVENT_ROWS = {{ data.events | tojson }};
         <td class="mono">${ev.file}</td>
         <td><span class="badge ${ev.delta_match ? 'frozen' : 'rejected'}">${ev.delta_match ? 'да' : 'нет'}</span></td>
         <td><span class="badge ${ev.menu_changes_state ? 'frozen' : 'rejected'}">${ev.menu_changes_state ? 'да' : 'нет'}</span></td>
+        <td><span class="badge ${ev.changes_state ? 'frozen' : 'rejected'}">${ev.changes_state ? 'да' : 'нет'}</span></td>
         <td>${ev.is_final ? 'да' : 'нет'}</td>
         <td>
-          <button class="btn" data-approve="${ev.event_id}" ${(!ev.delta_match || !ev.menu_changes_state) ? 'disabled' : ''}>approve</button>
+          <button class="btn" data-approve="${ev.event_id}" ${(!ev.delta_match || !ev.changes_state) ? 'disabled' : ''}>approve</button>
           <button class="btn danger" data-reject4="${ev.event_id}">reject → P4</button>
           <button class="btn danger" data-reject3="${ev.event_id}">reject → P3</button>
         </td>
@@ -250,7 +346,7 @@ const EVENT_ROWS = {{ data.events | tojson }};
     let html = '';
     for (let i = 0; i < total; i++) {
       if (i < first || i > last) {
-        html += '<tr class="virtual-placeholder"><td colspan="6" style="height:' + ROW_H + 'px"></td></tr>';
+        html += '<tr class="virtual-placeholder"><td colspan="7" style="height:' + ROW_H + 'px"></td></tr>';
       } else {
         html += realRow(EVENT_ROWS[i]);
       }

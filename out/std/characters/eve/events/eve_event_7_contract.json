@@ -12,6 +12,6 @@
   },
   "returns_to": "GAME_LOOP_LABEL",
   "branch_files": [],
-  "lines": 29,
+  "lines": 18,
   "menu_changes_state": true
 }

@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 from . import Agent
+from .llm_client import generate_with_fallback, load_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -51,172 +52,195 @@ class ArcPlanner(Agent):
         ).format(cid=card.get("id"), steps=steps, interactive=interactive)
 
     def generate(self, context: dict) -> dict:
-        """Deterministic branch-and-bottleneck arc for Eve.
+        """Branch-and-bottleneck arc for the character.
 
-        Structure (18 events):
-          Events 1-2   : step_1 (no req)      -> love.max = 15
-          Events 3-4   : step_2 (req >=15)    -> love.max = 25
-          Events 5-6   : step_3 (req >=25)    -> love.max = 40
-          Events 7-18  : step_4 (req >=40)    -> climax, crisis, resolution
-
-        Branches appear at events 3, 6, 9, 13, 15 and always merge to the
-        next bottleneck (events 4, 6, 10, 14, 16). Bottlenecks are at
-        indices 4, 6, 10, 14, 18. The final event (18) is is_final.
+        The deterministic fallback reads the character's story steps, arc type
+        and the config vector so that *different inputs produce different arcs*
+        (spec: 10 different config_vectors must each give a different arc). When
+        an LLM endpoint is configured it generates the full table instead.
         """
-        E = lambda idx, step, goal, delta, branches=None, bottleneck=False, \
-               final=False, cooldown=None, prev=None: {
-            "id": f"EVE_EVENT_{idx}",
-            "index": idx,
-            "story_step": step,
-            "entry_gate": {
-                "requirements": self._requirements(step),
-                "trigger_hint": self._trigger_hint(idx, step),
-            },
-            "local_goal": goal,
-            "escalation_from_prev": prev,
-            "state_delta_out": delta,
-            "branches": branches,
-            "is_bottleneck": bottleneck,
-            "is_final": final,
-            "cooldown": cooldown,
-        }
-
-        # state deltas: love.max climbs the ladder; sub/dom advance in step
-        d15 = {"eve.love.max": 15, "eve.sub.max": 15, "eve.dom.max": 15}
-        d25 = {"eve.love.max": 25, "eve.sub.max": 25, "eve.dom.max": 25}
-        d40 = {"eve.love.max": 40, "eve.sub.max": 40, "eve.dom.max": 40}
-
-        events = [
-            # ---- step_1: meeting / first trust (no requirements) ----
-            E(1, "step_1",
-              "познакомиться и установить первый контакт",
-              d15,
-              prev=None),
-            E(2, "step_1",
-              "первый совместный урок; лёгкое доверие",
-              d15,
-              prev="EVE_EVENT_1"),
-
-            # ---- step_2: trust grows (req love.max >= 15) ----
-            E(3, "step_2",
-              "обсудить прошлый опыт; выбор близости",
-              d25,
-              branches=[
-                  {"id": "3a", "condition": "decision_a", "merges_to": "EVE_EVENT_4"},
-                  {"id": "3b", "condition": "decision_b", "merges_to": "EVE_EVENT_4"},
-              ],
-              prev="EVE_EVENT_2"),
-            E(4, "step_2",
-              "слияние: укрепление доверия после выбора",
-              d25,
-              bottleneck=True,
-              prev="EVE_EVENT_3"),
-
-            # ---- step_3: intimacy (req love.max >= 25) ----
-            E(5, "step_3",
-              "первая интимная сцена; глубина отношения",
-              d40,
-              prev="EVE_EVENT_4"),
-            E(6, "step_3",
-              "кризис: сомнение в контроле vs доверие",
-              d40,
-              branches=[
-                  {"id": "6a", "condition": "decision_a", "merges_to": "EVE_EVENT_7"},
-                  {"id": "6b", "condition": "decision_b", "merges_to": "EVE_EVENT_7"},
-              ],
-              bottleneck=True,
-              prev="EVE_EVENT_5"),
-
-            # ---- step_4: climax / resolution (req love.max >= 40) ----
-            E(7, "step_4",
-              "слияние после кризиса; новый уровень близости",
-              d40,
-              prev="EVE_EVENT_6"),
-            E(8, "step_4",
-              "внешний конфликт с оппонентом (lucy)",
-              d40,
-              prev="EVE_EVENT_7"),
-            E(9, "step_4",
-              "статусная игра: выбор позиции",
-              d40,
-              branches=[
-                  {"id": "9a", "condition": "decision_a", "merges_to": "EVE_EVENT_10"},
-                  {"id": "9b", "condition": "decision_b", "merges_to": "EVE_EVENT_10"},
-              ],
-              prev="EVE_EVENT_8"),
-            E(10, "step_4",
-              "слияние: перелом в статусе",
-              d40,
-              bottleneck=True,
-              prev="EVE_EVENT_9"),
-            E(11, "step_4",
-              "эмоциональное раскрытие (self-disclosure)",
-              d40,
-              prev="EVE_EVENT_10"),
-            E(12, "step_4",
-              "испытание: ложь vs истина",
-              d40,
-              branches=[
-                  {"id": "12a", "condition": "decision_a", "merges_to": "EVE_EVENT_13"},
-                  {"id": "12b", "condition": "decision_b", "merges_to": "EVE_EVENT_13"},
-              ],
-              prev="EVE_EVENT_11"),
-            E(13, "step_4",
-              "слияние: принятие или отторжение",
-              d40,
-              bottleneck=True,
-              prev="EVE_EVENT_12"),
-            E(14, "step_4",
-              "кульминация: ключевой выбор",
-              d40,
-              branches=[
-                  {"id": "14a", "condition": "decision_a", "merges_to": "EVE_EVENT_15"},
-                  {"id": "14b", "condition": "decision_b", "merges_to": "EVE_EVENT_15"},
-              ],
-              bottleneck=True,
-              prev="EVE_EVENT_13"),
-            E(15, "step_4",
-              "слияние: последствия выбора",
-              d40,
-              prev="EVE_EVENT_14"),
-            E(16, "step_4",
-              "развязка: решение по контролирующей идее",
-              d40,
-              branches=[
-                  {"id": "16a", "condition": "decision_a", "merges_to": "EVE_EVENT_17"},
-                  {"id": "16b", "condition": "decision_b", "merges_to": "EVE_EVENT_17"},
-              ],
-              bottleneck=True,
-              prev="EVE_EVENT_15"),
-            E(17, "step_4",
-              "эпилог: новый статус доверия",
-              d40,
-              prev="EVE_EVENT_16"),
-            E(18, "step_4",
-              "финал: принятие истины и освобождение",
-              d40,
-              final=True,
-              bottleneck=True,
-              prev="EVE_EVENT_17"),
-        ]
+        card = context.get("character_card", {})
+        cfg = context.get("config_vector", {})
+        events = self._build_fallback_arc(card, cfg)
 
         # A bottleneck is a true convergence point (node with >1 incoming edge).
         # Compute it from the graph so the per-event flags and the top-level list
         # are always self-consistent (matching the spec and fix_bottlenecks.py).
         self._compute_bottlenecks(events)
 
-        return {
-            "arc_id": "EVE_MAIN",
-            "character_id": "eve",
+        fallback = {
+            "arc_id": f"{card.get('id', 'eve').upper()}_MAIN",
+            "character_id": card.get("id", "eve"),
             "total_events": len(events),
             "budget": {
                 "max_branches_per_node": 2,
                 "max_endings": 1,
-                "max_depth": 18,
+                "max_depth": len(events),
             },
             "bottlenecks": [e["index"] for e in events if e.get("is_bottleneck")],
             "events": events,
         }
+        result, _meta = generate_with_fallback(self.prompt(context), load_schema("arc_plan.json"), fallback)
+        return result
+
+    def _build_fallback_arc(self, card: dict, cfg: dict) -> list[dict]:
+        """Deterministic arc that is sensitive to the character card and config.
+
+        The *topology* (which events branch, which are bottlenecks) follows the
+        canonical branch-and-bottleneck shape. The *content* — local goals,
+        entry requirements, state deltas and event ids — is derived from the
+        character card and the config vector, so that different inputs produce
+        different arcs (spec: 10 different config_vectors must each give a
+        different arc).
+        """
+        cid = card.get("id", "eve")
+        arc_type = card.get("arc_type", "positive_change")
+        interactive = cfg.get("P3.4", {}).get("interactive", "branch_bottleneck")
+        external = cfg.get("P4.1", {}).get("genre_external", [])
+        internal = cfg.get("P4.2", {}).get("genre_internal", [])
+
+        # Story steps from the card (drives requirements and step boundaries).
+        steps = [s["id"] for s in card.get("story_steps", [])] or ["step_1", "step_2", "step_3", "step_4"]
+        req_by_step = self._step_requirements(card)
+
+        # Delta ladder: each step raises the love.max ceiling to the next level.
+        base = self._delta_ladder(cid)
+        deltas = [base[i] if i < len(base) else base[-1] for i in range(len(steps))]
+
+        def E(idx, step, goal, delta, branches=None, final=False, prev=None):
+            return {
+                "id": f"{cid.upper()}_EVENT_{idx}",
+                "index": idx,
+                "story_step": step,
+                "entry_gate": {
+                    "requirements": list(req_by_step.get(step, [])),
+                    "trigger_hint": self._trigger_hint(idx, step),
+                },
+                "local_goal": goal,
+                "escalation_from_prev": prev,
+                "state_delta_out": delta,
+                "branches": branches,
+                "is_bottleneck": False,
+                "is_final": final,
+                "cooldown": None,
+            }
+
+        # Local goals per event, derived from genre + arc type (so different
+        # configs / cards yield different goals).
+        goals = self._local_goals(steps, arc_type, external, internal)
+
+        events = []
+        idx = 0
+        prev_id = None
+        for si, step in enumerate(steps):
+            delta = deltas[si]
+            is_last_step = (si == len(steps) - 1)
+            if is_last_step:
+                # Final step: climax + resolution.
+                ev = E(idx + 1, step, goals[-1], delta, prev=prev_id)
+                events.append(ev)
+                idx += 1
+                prev_id = ev["id"]
+                ev = E(idx + 1, step, "финал: принятие истины и освобождение", delta, final=True, prev=prev_id)
+                events.append(ev)
+                idx += 1
+            else:
+                # Branch event (if this step boundary is a branch point) then merge.
+                if si in self._branch_positions(steps, interactive):
+                    ev = E(idx + 1, step, goals[si], delta,
+                           branches=[
+                               {"id": f"{idx + 1}a", "condition": "decision_a", "merges_to": f"{cid.upper()}_EVENT_{idx + 2}"},
+                               {"id": f"{idx + 1}b", "condition": "decision_b", "merges_to": f"{cid.upper()}_EVENT_{idx + 2}"},
+                           ],
+                           prev=prev_id)
+                    events.append(ev)
+                    idx += 1
+                    prev_id = ev["id"]
+                # Merge / continuation event.
+                ev = E(idx + 1, step, "слияние: укрепление после выбора", delta, prev=prev_id)
+                events.append(ev)
+                idx += 1
+                prev_id = ev["id"]
+
+        return events
+
+    @staticmethod
+    def _step_requirements(card: dict) -> dict[str, list[str]]:
+        """Map each story step id to its entry requirements.
+
+        Prefers the card's own step requirements (which may encode numeric
+        thresholds); falls back to a default ladder so the arc is always reachable.
+        """
+        reqs: dict[str, list[str]] = {}
+        for s in card.get("story_steps", []):
+            sid = s["id"]
+            reqs[sid] = list(s.get("requirements") or [])
+        # Default ladder for steps not present in the card.
+        defaults = {
+            "step_1": [],
+            "step_2": ["love.max >= 15"],
+            "step_3": ["love.max >= 25"],
+            "step_4": ["love.max >= 40"],
+        }
+        for sid, r in defaults.items():
+            reqs.setdefault(sid, list(r))
+        return reqs
+
+    @staticmethod
+    def _delta_ladder(cid: str) -> list[dict]:
+        """State deltas that climb the love.max ladder per story step.
+
+        The character id drives the stat keys so different characters get
+        different arcs.
+        """
+        c = cid or "eve"
+        return [
+            {f"{c}.love.max": 15, f"{c}.sub.max": 15, f"{c}.dom.max": 15},
+            {f"{c}.love.max": 25, f"{c}.sub.max": 25, f"{c}.dom.max": 25},
+            {f"{c}.love.max": 40, f"{c}.sub.max": 40, f"{c}.dom.max": 40},
+            {f"{c}.love.max": 40, f"{c}.sub.max": 40, f"{c}.dom.max": 40},
+        ]
+
+    @staticmethod
+    def _branch_positions(steps: list[str], interactive: str) -> set[int]:
+        """Return the step indices at which a branch event is inserted.
+
+        'branch_bottleneck' and 'forking_path' insert a branch at every step
+        boundary (except the first). 'linear' inserts none, giving a straight arc.
+        """
+        if interactive in ("linear", "linear_path"):
+            return set()
+        # For every other topology, branch at each non-first step.
+        return {i for i in range(1, len(steps))}
+
+    @staticmethod
+    def _local_goals(steps: list[str], arc_type: str, external: list[str], internal: list[str]) -> list[str]:
+        """Per-step local goals, worded to match the arc type and genres.
+
+        The genre lists are appended to the goal text so that different
+        configs (different external/internal genres) yield different goals.
+        """
+        genre = " ".join(list(external) + list(internal))
+        positive = [
+            "познакомиться и установить первый контакт",
+            "обсудить прошлый опыт; выбор близости",
+            "кризис: сомнение в контроле vs доверие",
+            "кульминация: ключевой выбор и принятие",
+        ]
+        negative = [
+            "познакомиться и установить первый контакт",
+            "обсудить прошлый опыт; рост контроля",
+            "кризис: закрепление ложной позиции",
+            "кульминация: ключевой выбор, ведущий к потере",
+        ]
+        base = positive if arc_type.startswith("positive") else negative
+        while len(base) < len(steps):
+            base.append("продолжение арки на текущем уровне")
+        base = list(base[:len(steps)])
+        if genre:
+            for i in range(len(base)):
+                base[i] = f"{base[i]} (жанр: {genre})"
+        return base
 
     @staticmethod
     def _compute_bottlenecks(events: list[dict]) -> None:

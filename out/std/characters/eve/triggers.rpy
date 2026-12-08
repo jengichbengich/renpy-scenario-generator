@@ -17,6 +17,8 @@ init python:
             return False
         if "EVE_EVENT_2" in ctx.finished_events:
             return False
+        if not (eve.love.max >= 15):
+            return False
         return True
 
     def _test_eve_event_3(ctx):
@@ -35,7 +37,7 @@ init python:
             return False
         if "EVE_EVENT_4" in ctx.finished_events:
             return False
-        if not (eve.love.max >= 15):
+        if not (eve.love.max >= 25):
             return False
         return True
 
@@ -55,7 +57,7 @@ init python:
             return False
         if "EVE_EVENT_6" in ctx.finished_events:
             return False
-        if not (eve.love.max >= 25):
+        if not (eve.love.max >= 40):
             return False
         return True
 
@@ -69,132 +71,11 @@ init python:
             return False
         return True
 
-    def _test_eve_event_8(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_8" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_9(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_9" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_10(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_10" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_11(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_11" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_12(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_12" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_13(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_13" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_14(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_14" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_15(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_15" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_16(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_16" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_17(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_17" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
-    def _test_eve_event_18(ctx):
-        eve = next((c for c in ctx.characters if c.name == "eve"), None)
-        if eve is None:
-            return False
-        if "EVE_EVENT_18" in ctx.finished_events:
-            return False
-        if not (eve.love.max >= 40):
-            return False
-        return True
-
     # Register all event triggers.
     register_trigger("EVE_EVENT_1", Trigger("EVE_EVENT_1", _test_eve_event_1, 1000.0))
     register_trigger("EVE_EVENT_2", Trigger("EVE_EVENT_2", _test_eve_event_2, 990.0))
-    register_trigger("EVE_EVENT_3", Trigger("EVE_EVENT_3", _test_eve_event_3, 980.0))
-    register_trigger("EVE_EVENT_4", Trigger("EVE_EVENT_4", _test_eve_event_4, 975.0))
-    register_trigger("EVE_EVENT_5", Trigger("EVE_EVENT_5", _test_eve_event_5, 960.0))
+    register_trigger("EVE_EVENT_3", Trigger("EVE_EVENT_3", _test_eve_event_3, 985.0))
+    register_trigger("EVE_EVENT_4", Trigger("EVE_EVENT_4", _test_eve_event_4, 970.0))
+    register_trigger("EVE_EVENT_5", Trigger("EVE_EVENT_5", _test_eve_event_5, 965.0))
     register_trigger("EVE_EVENT_6", Trigger("EVE_EVENT_6", _test_eve_event_6, 950.0))
-    register_trigger("EVE_EVENT_7", Trigger("EVE_EVENT_7", _test_eve_event_7, 945.0))
-    register_trigger("EVE_EVENT_8", Trigger("EVE_EVENT_8", _test_eve_event_8, 930.0))
-    register_trigger("EVE_EVENT_9", Trigger("EVE_EVENT_9", _test_eve_event_9, 920.0))
-    register_trigger("EVE_EVENT_10", Trigger("EVE_EVENT_10", _test_eve_event_10, 915.0))
-    register_trigger("EVE_EVENT_11", Trigger("EVE_EVENT_11", _test_eve_event_11, 900.0))
-    register_trigger("EVE_EVENT_12", Trigger("EVE_EVENT_12", _test_eve_event_12, 890.0))
-    register_trigger("EVE_EVENT_13", Trigger("EVE_EVENT_13", _test_eve_event_13, 885.0))
-    register_trigger("EVE_EVENT_14", Trigger("EVE_EVENT_14", _test_eve_event_14, 870.0))
-    register_trigger("EVE_EVENT_15", Trigger("EVE_EVENT_15", _test_eve_event_15, 865.0))
-    register_trigger("EVE_EVENT_16", Trigger("EVE_EVENT_16", _test_eve_event_16, 850.0))
-    register_trigger("EVE_EVENT_17", Trigger("EVE_EVENT_17", _test_eve_event_17, 845.0))
-    register_trigger("EVE_EVENT_18", Trigger("EVE_EVENT_18", _test_eve_event_18, 830.0))
+    register_trigger("EVE_EVENT_7", Trigger("EVE_EVENT_7", _test_eve_event_7, 940.0))

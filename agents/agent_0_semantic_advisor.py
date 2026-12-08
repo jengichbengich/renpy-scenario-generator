@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from . import Agent
+from .llm_client import generate_with_fallback, load_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -44,13 +45,14 @@ class SemanticAdvisor(Agent):
         ).format(chars=chars)
 
     def generate(self, context: dict) -> dict:
-        """Deterministic candidate generation (LLM-backed in production).
+        """Candidate generation — LLM-backed when configured, deterministic fallback otherwise.
 
         Returns a dict of candidates for the human to choose from.
         """
         schema = context.get("state_schema", {})
         chars = list(schema.get("characters", {}).keys())
 
+        # Deterministic fallback (always schema-valid so the pipeline runs offline).
         cda_candidates = [
             {
                 "cda": "чем глубже ты держишься за другого, тем больше тебе нужно отпустить себя",
@@ -93,11 +95,14 @@ class SemanticAdvisor(Agent):
             },
         ]
 
-        return {
+        fallback = {
             "cda_candidates": cda_candidates,
             "controlling_idea_candidates": controlling_idea_candidates,
             "genre_combinations": genre_combinations,
         }
+        # LLM-backed when configured; otherwise the deterministic fallback is used.
+        result, _meta = generate_with_fallback(self.prompt(context), None, fallback)
+        return result
 
 
 if __name__ == "__main__":

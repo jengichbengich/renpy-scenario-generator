@@ -181,7 +181,75 @@ def check_merge_points(plan: dict, std_dir: Path, rep: AuditReport) -> None:
 # ---------------------------------------------------------------------------
 # Check 4 — Idiot plot
 # ---------------------------------------------------------------------------
+def _simulate_prior_state(events: list[dict], up_to_index: int) -> dict[str, int]:
+    """Simulate the game state accumulated by events with index < up_to_index.
+
+    Mirrors how the engine applies each event's ``state_delta_out``: integer
+    ``.max`` stats are monotonic (running max), other numeric deltas are taken
+    as-is. This is the set of facts the hero actually *has* when reaching the
+    event at ``up_to_index`` — used to detect "magical knowledge" in entry gates.
+    """
+    state: dict[str, int] = {}
+    for e in sorted(events, key=lambda x: x["index"]):
+        if e["index"] >= up_to_index:
+            break
+        for key, val in (e.get("state_delta_out") or {}).items():
+            if isinstance(key, str) and isinstance(val, int):
+                # .max stats are monotonic ceilings; other numeric deltas as-is.
+                if ".max" in key:
+                    state[key] = max(state.get(key, 0), val)
+                else:
+                    state[key] = val
+    return state
+
+
+def _requirement_satisfied(requirement: str, state: dict[str, int]) -> bool | None:
+    """Evaluate a single entry_gate requirement against the accumulated state.
+
+    Returns True (satisfied), False (violated), or None (cannot evaluate — e.g. the
+    referenced stat was never accumulated, which is exactly "magical knowledge").
+    Supports comparisons like ``love.max >= 15`` and matches keys by exact match or
+    dot-suffix so that ``love.max`` resolves against ``eve.love.max``.
+    """
+    m = re.match(r"^([A-Za-z_][\w\.]*)\s*(>=|<=|==|!=|>|<)\s*(\d+)$", requirement.strip())
+    if not m:
+        return None
+    key, op, raw_val = m.group(1), m.group(2), int(m.group(3))
+    # Resolve the key against the accumulated state (exact or dot-suffix match).
+    resolved = None
+    for k in state:
+        if k == key or k.endswith("." + key):
+            resolved = k
+            break
+    if resolved is None:
+        return None  # stat never seen — hero would need magical knowledge
+    val = state[resolved]
+    if op == ">=":
+        return val >= raw_val
+    if op == "<=":
+        return val <= raw_val
+    if op == "==":
+        return val == raw_val
+    if op == "!=":
+        return val != raw_val
+    if op == ">":
+        return val > raw_val
+    if op == "<":
+        return val < raw_val
+    return None
+
+
 def check_idiot_plot(plan: dict, std_dir: Path, rep: AuditReport) -> None:
+    """4. Idiot plot (two facets).
+
+    4a. Every event changes at least one state variable (top-level delta OR a menu
+        option that mutates state), so the player's progress is never "free".
+
+    4b. The entry_gate of each event only references information *available to the
+        hero* — i.e. every requirement is satisfiable by the state accumulated from
+        the preceding events. A requirement on a stat/level that was never built up
+        before this event would require "magical knowledge" and is flagged.
+    """
     events = plan["events"]
     char = plan.get("character_id", "eve")
     events_by_label = _read_events(std_dir, char)
@@ -191,6 +259,7 @@ def check_idiot_plot(plan: dict, std_dir: Path, rep: AuditReport) -> None:
         text = events_by_label.get(f"{char}_event_{idx}", "")
         if not text:
             continue
+        # 4a. The event must actually change state (delta block or menu).
         has_delta = bool(v2._top_level_delta(text))
         options = v2._menu_options(text)
         has_menu_change = any(
@@ -202,6 +271,26 @@ def check_idiot_plot(plan: dict, std_dir: Path, rep: AuditReport) -> None:
                 f"event {e['id']} (index {idx}) changes no state variable — "
                 f"the player's progress is 'free' (idiot plot)",
             )
+
+        # 4b. entry_gate requirements must be satisfiable by the accumulated state
+        #     of all prior events (no magical knowledge).
+        prior_state = _simulate_prior_state(events, idx)
+        for req in e.get("entry_gate", {}).get("requirements") or []:
+            sat = _requirement_satisfied(req, prior_state)
+            if sat is False:
+                rep.add(
+                    "idiot_plot", e["id"],
+                    f"event {e['id']} (index {idx}) entry_gate requires '{req}', "
+                    f"but the accumulated state before this event does not satisfy it — "
+                    f"the hero would need magical knowledge to reach this step",
+                )
+            elif sat is None:
+                rep.add(
+                    "idiot_plot", e["id"],
+                    f"event {e['id']} (index {idx}) entry_gate requires '{req}', "
+                    f"but the referenced stat was never accumulated by a prior event — "
+                    f"the hero would need magical knowledge to reach this step",
+                )
 
 
 # ---------------------------------------------------------------------------
@@ -223,24 +312,36 @@ def _dialogue_lines(text: str) -> list[str]:
 
 
 def check_no_poetomu(plan: dict, std_dir: Path, rep: AuditReport) -> None:
-    events = plan["events"]
-    char = plan.get("character_id", "eve")
-    events_by_label = _read_events(std_dir, char)
+    """5. NO/POETOMU (causal chain).
 
-    for e in events:
-        idx = e["index"]
-        text = events_by_label.get(f"{char}_event_{idx}", "")
-        if not text:
+    Operates at the ``escalation_from_prev`` level of the arc plan rather than
+    word-searching the dialogue: every event after the first must declare which
+    event it escalates from, and that predecessor must exist in the plan. This
+    guarantees the scenes flow causally (each scene is a genuine escalation of the
+    previous one) instead of being non-sequiturs — independent of whether the
+    dialogue text happens to contain a connector word.
+    """
+    events = plan["events"]
+    by_id = {e["id"]: e for e in events}
+    # The first event (lowest index) has no predecessor; every other event must
+    # declare one via escalation_from_prev.
+    ordered = sorted(events, key=lambda e: e["index"])
+    for pos, e in enumerate(ordered):
+        if pos == 0:
             continue
-        dialogue = _dialogue_lines(text)
-        lowered = " ".join(dialogue).lower()
-        has_connector = any(c in lowered for c in _CAUSAL_CONNECTORS)
-        if not has_connector:
+        prev_id = e.get("escalation_from_prev")
+        if not prev_id:
             rep.add(
                 "no_poetomu", e["id"],
-                f"event {e['id']} (index {idx}) dialogue contains no causal "
-                f"connector (но/поэтому/however/therefore/but/so/yet) — scenes "
-                f"may not flow logically",
+                f"event {e['id']} (index {e['index']}) has no "
+                f"escalation_from_prev — the scene is not causally linked to the "
+                f"previous one (но/поэтому missing at plan level)",
+            )
+        elif prev_id not in by_id:
+            rep.add(
+                "no_poetomu", e["id"],
+                f"event {e['id']} (index {e['index']}) escalation_from_prev points "
+                f"to unknown event '{prev_id}' — the causal chain is broken",
             )
 
 

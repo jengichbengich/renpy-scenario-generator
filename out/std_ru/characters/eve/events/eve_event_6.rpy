@@ -4,7 +4,7 @@ label eve_event_6:
         eve.sub.max = 40
         eve.dom.max = 40
     "Ева смотрит на игрока с едва уловимой улыбкой."
-    "Она обдумывает момент: кризис: сомнение в контроле vs доверие."
+    "She considers the moment: кульминация: ключевой выбор и принятие (жанр: Love Status)."
     "И она взвешивает, что будет дальше, и какой это будет для неё ценой."
     "В комнате тихо, кроме гудения проектора."
     "Между ними повисла пауза, тяжёлая от невысказанных слов."
@@ -14,11 +14,6 @@ label eve_event_6:
     "В комнате тихо, кроме гудения проектора."
     "Между ними повисла пауза, тяжёлая от невысказанных слов."
     "Она на мгновение отводит взгляд, а затем снова смотрит на него."
-    menu:
-        "decision_a":
-            jump eve_event_6_branch_6a
-        "decision_b":
-            jump eve_event_6_branch_6b
     python:
         engine.move_to(GameAvailableRoom.INSTITUTE_HALL)
         guide_manager.get_story(GameStory.EVE).current_step = GameAvailableEvent.EVE_EVENT_7

@@ -46,12 +46,15 @@ tr:hover td{background:#fafafa}
 .mono{font-family:Consolas,monospace;font-size:12px;background:#f6f8fa;padding:2px 6px;border-radius:4px}
 .graph-wrap{position:relative;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;height:520px}
 .graph-wrap svg{width:100%;height:100%;display:block}
-.node circle{cursor:pointer}
+.node circle,.node polygon{cursor:pointer}
 .node text{pointer-events:none;font-size:11px}
-.node[data-bottleneck="true"] circle{fill:#1a73e8}
+.node[data-bottleneck="true"] circle,.node[data-bottleneck="true"] polygon{fill:#1a73e8}
 .node[data-final="true"] circle{stroke-width:3}
-.edge{stroke:#9aa0a6;stroke-width:1.5}
+.edge{stroke:#9aa0a6;stroke-width:1.5;fill:none}
+.edge.linear-edge{stroke:#9aa0a6;stroke-width:1.5}
+.edge.branch-edge{stroke:#795548;stroke-width:2;stroke-dasharray:6 4}
 .edge:hover{stroke:#1a73e8;stroke-width:3}
+.node[data-violation="true"] circle,.node[data-violation="true"] polygon{stroke:#ff0000;stroke-width:4}
 .selected circle{stroke:#d93025;stroke-width:3}
 .panel{margin-top:12px}
 kbd{background:#f1f3f4;padding:1px 5px;border-radius:4px;font-size:11px}

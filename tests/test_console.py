@@ -129,8 +129,16 @@ def main() -> int:
     check("phase 3 graph has zoom handler", "wheel" in b and "mousedown" in b)
 
     # --- MC6: phase 6 branch review ---
+    # Assert that at least one branch-bearing event from the plan is shown on
+    # the page (robust to the exact arc shape / which events branch).
     s, b = get("/phase/6")
-    check("phase 6 shows branch review", "Branch review" in b and "EVE_EVENT_3" in b)
+    plan = json.loads((ROOT / "out" / "data" / "arc_plan.json").read_text(encoding="utf-8"))
+    branch_event_ids = [e["id"] for e in plan.get("events", []) if e.get("branches")]
+    check(
+        "phase 6 shows branch review",
+        "Branch review" in b and any(eid in b for eid in branch_event_ids),
+        f"branch_events={branch_event_ids}",
+    )
 
     # --- MC7: phase 7 triggers + saliency ---
     s, b = get("/phase/7")

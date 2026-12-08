@@ -19,7 +19,7 @@ C:\atonar
 │   ├── agent_0_semantic_advisor.py   # P0 — онтология/CDA/controlling idea/жанры (state_schema.json)
 │   ├── agent_1_character_designer.py # P3 — карточка персонажа (character_card.json)
 │   ├── agent_2_world_designer.py     # P2 — мир, комнаты, граф (world.json)
-│   ├── agent_3_arc_planner.py        # P4 — план дуги (arc_plan.json, 18 событий)
+│   ├── agent_3_arc_planner.py        # P4 — план дуги (arc_plan.json)
 │   ├── agent_4_event_generator.py    # P5 — тела событий + контракты (*.rpy, *_contract.json)
 │   ├── agent_5_branch_expander.py    # P6 — ветвления (*_branches.rpy)
 │   ├── agent_6_trigger_generator.py  # P7 — триггеры (triggers.rpy)
@@ -66,7 +66,7 @@ C:\atonar
 | 1 | — (config_vector) | — | `out/data/config_vector.json` |
 | 2 | WorldDesigner | config_vector | `out/data/world.json` |
 | 3 | CharacterDesigner | config_vector + world | `out/data/character_card.json` |
-| 4 | ArcPlanner | character_card + config_vector + world | `out/data/arc_plan.json` (18 событий) |
+| 4 | ArcPlanner | character_card + config_vector + world | `out/data/arc_plan.json` |
 | 5 | EventGenerator | arc_plan + character_card + config | `out/std/characters/eve/events/*.rpy` + `*_contract.json` |
 | 6 | BranchExpander | события с ветвлениями | `out/std/characters/eve/events/*_branches.rpy` |
 | 7 | TriggerGenerator + SaliencyRanker | события | `out/std/characters/eve/triggers.rpy` |
@@ -76,9 +76,15 @@ C:\atonar
 
 **Ключевой принцип:** агенты не изобретают семантические решения (CDA, controlling idea,
 жанр, тип дуги, бюджет) — эти значения задаются в `config_vector.json` человеком и
-потребляются агентами. В текущей реализации `generate()` возвращает детерминированный
-schema-valid черновик, а `prompt()` содержит инструкцию для LLM — в продакшене именно
-`prompt()` будет отправляться модели.
+потребляются агентами.
+
+**LLM-слой (`agents/llm_client.py`):** каждый агент вызывает `generate_with_fallback(prompt, schema, fallback)`.
+Если задан `LLM_API_KEY` (и `LLM_BASE_URL`, `LLM_MODEL`), промпт отправляется модели, ответ
+парсится как JSON и валидируется против JSON-схемы; при ошибке — цикл self-repair (до 3 попыток).
+Без `LLM_API_KEY` агент детерминированно возвращает `fallback` — valid-черновик, который
+используется для валидации фреймворка (валидаторы, консоль, E2E). То есть **по умолчанию LLM не
+вызывается**, `generate()` даёт детерминированный результат; при наличии ключа он заменяется на
+генерацию моделью.
 
 ## Артефакты (out/)
 
@@ -88,13 +94,13 @@ out/data/
 ├── config_vector.json       # CDA, controlling idea, жанр, тип взаимодействия
 ├── world.json               # P2: комнаты и граф мира
 ├── character_card.json      # P3: персонаж (eve), шаги истории, оппоненты
-├── arc_plan.json            # P4: 18 событий, bottleneck [4,7,10,13,15,17]
+├── arc_plan.json            # P4: план дуги (текущий артефакт — 7 событий, bottleneck [3,5])
 ├── glossary.json            # 27 записей для перевода
 out/std/characters/eve/
-├── events/*.rpy             # тела событий (24 файла)
-├── events/*_contract.json   # контракты событий
-├── events/*_branches.rpy    # ветвления (6 событий с ветвлением)
-└── triggers.rpy             # триггеры для всех 18 событий
+├── events/*.rpy             # тела событий (7 файлов)
+├── events/*_contract.json   # контракты событий (7)
+├── events/*_branches.rpy    # ветвления (2 события с ветвлением: EVE_EVENT_2, EVE_EVENT_4)
+└── triggers.rpy             # триггеры для всех 7 событий
 out/std_ru/                  # перевод
 out/build/                   # std.rpa, std_distribution.zip, .rpyc артефакты
 out/metrics.json             # метрики (path_count=729, node_count=18, all_green)
@@ -120,6 +126,11 @@ python -m tests.e2e_run
 
 Фазы: A) перегенерация пайплайна, B) валидаторы v1/v2 + schema linter + синтаксис .rpy +
 аудитор + saliency + translator, C) E2E-симуляция на персонаже eve, D) метрики.
+
+**Что такое «E2E» здесь:** пайплайн действительно перегенерируется (не фикстура), а движок —
+это **выполнение Python-логики `engine/engine.rpy`** с заглушкой модуля `renpy` (`_FakeRenpy`),
+то есть симуляция состояния/триггеров по коду, а не полный рантайм Ren'Py. Это честная
+динамическая проверка логического слоя; полноценный запуск `renpy.sh` в CI не включён.
 Успех: `RESULT: PASS — full pipeline (M4->M10) regenerated, all validators green, E2E engine sim ok.`
 
 ### 3. Операторская консоль
@@ -211,9 +222,11 @@ POST /api/approve-bottlenecks/<int:pid>  # одобрение bottleneck'ов
 
 - **Фаза 2 (мир):** SVG-граф комнат с zoom/pan, клик по узлу → панель деталей.
 - **Фаза 3 (Four-Corner):** SVG-граф оппонентов и конфликтов.
-- **Фаза 4 (дуга):** SVG-граф событий: цвет = достижимость (зелёный/красный),
-  форма = тип узла (ромб = bottleneck, двойная рамка = финал, круг = линейный),
-  размер = out-degree. Zoom/pan, клик по узлу → детали.
+- **Фаза 4 (дуга):** SVG-граф событий с раскладкой по слоям (линейная цепь по центру,
+  ветвящиеся события выше неё, merge-рёбра — дашеваные дуги). Цвет = тип узла
+  (синий = bottleneck/линейный, красный = финал), форма = тип узла (ромб = bottleneck,
+  двойная рамка = финал, круг = линейный), размер = out-degree, **красный обвод = нарушение
+  Validator v1** (парсится из отчёта валидатора). Zoom/pan, клик по узлу → детали.
   Требование: до 50 узлов / 150 рёбер рендерится <200 мс (см. `tests/bench_arc_graph.js`).
 
 ### Ограничение «без редактора .rpy» (Spec §6.4)
@@ -233,14 +246,14 @@ POST /api/approve-bottlenecks/<int:pid>  # одобрение bottleneck'ов
 
 ```json
 {
-  "total_events": 18,
-  "registered_triggers": 18,
-  "combinatorial_cost": { "path_count": 729, "node_count": 18, ... },
+  "total_events": 7,
+  "registered_triggers": 7,
+  "combinatorial_cost": { "path_count": 9, "node_count": 7, "branch_cost_ratio": 0.0703 },
   "all_events_reachable": true,
-  "rpyc_artifacts": 25,
+  "rpyc_artifacts": 10,
   "rpa_exists": true,
   "distribution_zip_exists": true,
-  "saliency_min": 830.0,
+  "saliency_min": 940.0,
   "saliency_max": 1000.0,
   "glossary_entries": 27,
   "all_green": true
@@ -249,9 +262,11 @@ POST /api/approve-bottlenecks/<int:pid>  # одобрение bottleneck'ов
 
 ## Текущее состояние
 
-- Пайплайн M0–M10: зелёный (все валидаторы PASS, schema linter OK, E2E симуляция OK).
+- Пайплайн M0–M10: зелёный (все валидаторы PASS, schema linter OK, E2E-симуляция OK).
 - Консоль: 69 acceptance-проверок проходят.
-- Артефакты: 18 событий, 6 bottleneck, 25 .rpyc, std.rpa + std_distribution.zip собраны.
+- Артефакты: 7 событий, 2 bottleneck ([3,5]), 10 .rpyc, std.rpa + std_distribution.zip собраны.
+- LLM по умолчанию не вызывается (детерминированные fallback-черновики); при заданном `LLM_API_KEY`
+  агенты генерируют артефакты моделью с JSON-парсингом, валидацией по схеме и retry self-repair.
 
 ## Зависимости
 

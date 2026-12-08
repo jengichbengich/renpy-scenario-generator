@@ -2,14 +2,18 @@
   "event_id": "EVE_EVENT_2",
   "file": "std/characters/eve/events/eve_event_2.rpy",
   "label": "eve_event_2",
-  "assertions_before": [],
+  "assertions_before": [
+    "love.max >= 15"
+  ],
   "state_delta_required": {
-    "eve.love.max": 15,
-    "eve.sub.max": 15,
-    "eve.dom.max": 15
+    "eve.love.max": 25,
+    "eve.sub.max": 25,
+    "eve.dom.max": 25
   },
   "returns_to": "GAME_LOOP_LABEL",
-  "branch_files": [],
-  "lines": 29,
+  "branch_files": [
+    "eve_event_3.rpy"
+  ],
+  "lines": 31,
   "menu_changes_state": true
 }

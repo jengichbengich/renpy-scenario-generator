@@ -317,12 +317,74 @@ def _jump_targets(text: str) -> dict[str, str]:
     return jumps
 
 
-def check_false_hinges(plan: dict, std_dir: Path, rep: ValidationReport):
-    """2. False hinges: every menu option changes at least one state variable.
+def _simulate_state(events: list[dict], up_to_index: int) -> dict[str, object]:
+    """Simulate the accumulated game state after processing events with index <= up_to_index.
 
-    A menu option may either set state inline (python block) or `jump` to a
-    branch label (in a _branches.rpy file) that sets state. Both count as the
-    player's choice affecting state; an option that does neither is a false hinge.
+    State variables are the integer ``.max`` stats (monotonic: we take the running
+    max) plus any other numeric delta. This mirrors how the engine applies each
+    event's state_delta_out. Used to compute the *outcome* of a branch choice.
+    """
+    state: dict[str, object] = {}
+    for e in sorted(events, key=lambda x: x["index"]):
+        if e["index"] > up_to_index:
+            break
+        for key, val in (e.get("state_delta_out") or {}).items():
+            if isinstance(key, str) and isinstance(val, int):
+                state[key] = max(state.get(key, 0), val)
+    return state
+
+
+def _branch_outcome_state(plan: dict, event: dict, branch: dict) -> dict[str, object]:
+    """Compute the game state that results from choosing a given branch.
+
+    A branch sets a decision (``eve.set_decision("<id>", True)``) and jumps to its
+    merge target. The player's resulting state is therefore:
+
+      1. the accumulated state of all events up to and including this event
+         (the branch inherits the event's own state_delta_out), plus
+      2. the decision this branch sets, plus
+      3. the downstream arc from the merge target (the state accumulated by every
+         event with index >= the merge target's index).
+
+    Two branches are a *false dilemma* when these outcome states are identical —
+    i.e. the choice changes nothing the player can ever observe. This is strictly
+    stronger than comparing ``merges_to``: two branches that merge to the same
+    event but set different decisions (or diverge into different downstream arcs)
+    lead to genuinely different states and are therefore *not* false dilemmas.
+    """
+    events = plan["events"]
+    by_id = {e["id"]: e for e in events}
+
+    # 1. State up to and including this event.
+    state = _simulate_state(events, event["index"])
+
+    # 2. The decision this branch sets.
+    state[f"eve.decision.{branch['id']}"] = True
+
+    # 3. Downstream arc from the merge target.
+    merge = by_id.get(branch.get("merges_to"))
+    if merge is not None:
+        for e in sorted(events, key=lambda x: x["index"]):
+            if e["index"] < merge["index"]:
+                continue
+            for key, val in (e.get("state_delta_out") or {}).items():
+                if isinstance(key, str) and isinstance(val, int):
+                    state[key] = max(state.get(key, 0), val)
+
+    return state
+
+
+def check_false_hinges(plan: dict, std_dir: Path, rep: ValidationReport):
+    """2. False hinges + false dilemmas.
+
+    2a. Every menu option changes at least one state variable (sets a decision /
+        counter / stat) so that the player's choice is never "free" — no option
+        that leaves state unchanged.
+
+    2b. False dilemma: a branching event whose two or more options lead to the
+        *same* outcome state (decision set + downstream arc) is illusory — the
+        player's choice changes nothing observable. We compare the actual
+        post-branch states, not merely the ``merges_to`` target ids.
     """
     events = plan["events"]
     for e in events:
@@ -336,8 +398,12 @@ def check_false_hinges(plan: dict, std_dir: Path, rep: ValidationReport):
         options = _menu_options(text)
         jumps = _jump_targets(text)
 
-        if not options:
-            rep.error(f"[2] False hinge: event {e['id']} (index {idx}) has no menu options")
+        # Branching events MUST expose a menu (the choice is the point). Non-branching
+        # events are linear: they have no menu, but their top-level delta block already
+        # changes state, so there is nothing to "hang" on. We only require a menu when
+        # the plan declares branches for this event.
+        if not options and e.get("branches"):
+            rep.error(f"[2] False hinge: event {e['id']} (index {idx}) has branches but no menu options")
             continue
 
         for opt in options:
@@ -400,6 +466,25 @@ def check_false_hinges(plan: dict, std_dir: Path, rep: ValidationReport):
                     f"[2] False hinge: event {e['id']} (index {idx}) option '{cond}' "
                     f"jumps to '{target}' which changes no state variable"
                 )
+
+    # 2b. False dilemma: for every branching event, compare the outcome states of
+    # each branch. If two branches lead to the same state (same decision set + same
+    # downstream arc), the player's choice is illusory — a false dilemma. We compare
+    # the actual post-branch states, not merely the merges_to target ids.
+    for e in events:
+        branches = e.get("branches") or []
+        if len(branches) < 2:
+            continue
+        # Compare every pair of branches by their outcome state.
+        for i in range(len(branches)):
+            for j in range(i + 1, len(branches)):
+                a, b = branches[i], branches[j]
+                if _branch_outcome_state(plan, e, a) == _branch_outcome_state(plan, e, b):
+                    rep.error(
+                        f"[2b] False dilemma: event {e['id']} (index {e['index']}) branches "
+                        f"'{a['id']}' and '{b['id']}' lead to the same outcome state — the "
+                        f"choice is illusory"
+                    )
 
 
 def validate(plan: dict, std_dir: Path) -> ValidationReport:

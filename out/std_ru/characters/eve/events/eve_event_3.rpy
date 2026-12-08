@@ -4,7 +4,7 @@ label eve_event_3:
         eve.sub.max = 25
         eve.dom.max = 25
     "Ева смотрит на игрока с едва уловимой улыбкой."
-    "Она обдумывает момент: обсудить прошлый опыт; выбор близости."
+    "She considers the moment: слияние: укрепление после выбора."
     "И она взвешивает, что будет дальше, и какой это будет для неё ценой."
     "В комнате тихо, кроме гудения проектора."
     "Между ними повисла пауза, тяжёлая от невысказанных слов."
@@ -14,11 +14,6 @@ label eve_event_3:
     "В комнате тихо, кроме гудения проектора."
     "Между ними повисла пауза, тяжёлая от невысказанных слов."
     "Она на мгновение отводит взгляд, а затем снова смотрит на него."
-    menu:
-        "decision_a":
-            jump eve_event_3_branch_3a
-        "decision_b":
-            jump eve_event_3_branch_3b
     python:
         engine.move_to(GameAvailableRoom.INSTITUTE_HALL)
         guide_manager.get_story(GameStory.EVE).current_step = GameAvailableEvent.EVE_EVENT_4

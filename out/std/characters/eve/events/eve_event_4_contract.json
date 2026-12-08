@@ -3,15 +3,17 @@
   "file": "std/characters/eve/events/eve_event_4.rpy",
   "label": "eve_event_4",
   "assertions_before": [
-    "love.max >= 15"
+    "love.max >= 25"
   ],
   "state_delta_required": {
-    "eve.love.max": 25,
-    "eve.sub.max": 25,
-    "eve.dom.max": 25
+    "eve.love.max": 40,
+    "eve.sub.max": 40,
+    "eve.dom.max": 40
   },
   "returns_to": "GAME_LOOP_LABEL",
-  "branch_files": [],
-  "lines": 29,
+  "branch_files": [
+    "eve_event_5.rpy"
+  ],
+  "lines": 31,
   "menu_changes_state": true
 }

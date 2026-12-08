@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from . import Agent
+from .llm_client import generate_with_fallback, load_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,8 +43,8 @@ class CharacterDesigner(Agent):
         ).format(rooms=rooms)
 
     def generate(self, context: dict) -> dict:
-        """Deterministic character card for Eve (positive arc)."""
-        return {
+        """Character card for Eve (positive arc) — LLM-backed when configured, deterministic fallback otherwise."""
+        fallback = {
             "id": "eve",
             "name": "Eve",
             "role": "учительница",
@@ -77,6 +78,8 @@ class CharacterDesigner(Agent):
                 "low": ["сомневается в себе после критики"],
             },
         }
+        result, _meta = generate_with_fallback(self.prompt(context), load_schema("character_card.json"), fallback)
+        return result
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ Exit 0 = pass, 1 = fail (with diagnostics), 2 = usage error.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import defaultdict, deque
 from pathlib import Path
@@ -57,7 +58,17 @@ def _stat_max(event, stat: str):
 
 
 def check_reachability(plan: dict, rep: ValidationReport):
-    """1. BFS from start state — every event reachable."""
+    """1. Reachability — two complementary checks.
+
+    1a. Topological reachability (BFS): every event is reachable from the start
+        event via linear N->N+1 edges and branch-merge edges.
+    1b. Semantic reachability (state simulation): walking the events in index
+        order and applying each event's state_delta_out, every event's
+        entry_gate.requirements must be satisfiable by the state accumulated from
+        earlier events. This catches the case where an event is topologically
+        reachable but its step threshold (e.g. love.max >= 40) has not yet been
+        raised by a prior event — i.e. it is unreachable by *state*.
+    """
     events = plan["events"]
     by_id = {e["id"]: e for e in events}
     # Build graph: main linear edges (N -> N+1) plus branch edges.
@@ -81,6 +92,62 @@ def check_reachability(plan: dict, rep: ValidationReport):
     for e in events:
         if e["id"] not in seen:
             rep.error(f"[1] Unreachable event: {e['id']} (index {e['index']})")
+
+    # 1b. Semantic reachability: simulate state and check entry_gate requirements.
+    _check_semantic_reachability(events, rep)
+
+
+def _requirement_satisfied(req: str, state: dict[str, int]) -> bool:
+    """Return True if a single requirement string is satisfied by the simulated state.
+
+    Supports the form ``<stat>.max >= <n>`` (and ``<char>.<stat>.max == <n>``).
+    The requirement key may omit the character prefix (e.g. ``love.max``) while the
+    simulated state stores it with the prefix (e.g. ``eve.love.max``); we therefore
+    match by exact key first, then by dot-suffix. A requirement we cannot parse
+    conservatively returns True (it is not treated as an unsatisfiable gate), so
+    that unexpected requirement formats do not produce false positives.
+    """
+    m = re.match(r"^([A-Za-z_][\w.]*)\s*(>=|==)\s*(\d+)$", req.strip())
+    if not m:
+        return True
+    key, op, val = m.group(1), m.group(2), int(m.group(3))
+    # Resolve the requirement key against the simulated state: exact match first,
+    # then a dot-suffix match so "love.max" resolves to "eve.love.max".
+    cur = None
+    if key in state:
+        cur = state[key]
+    else:
+        for k, v in state.items():
+            if k == key or k.endswith("." + key):
+                cur = v
+                break
+    if cur is None:
+        return False
+    if op == ">=":
+        return cur >= val
+    return cur == val
+
+
+def _check_semantic_reachability(events: list[dict], rep: ValidationReport) -> None:
+    """Simulate state by walking events in index order and verifying that each
+    event's entry_gate.requirements are met by the state accumulated from earlier
+    events (an event must not unlock its own step)."""
+    state: dict[str, int] = {}
+    for e in sorted(events, key=lambda x: x["index"]):
+        reqs = (e.get("entry_gate") or {}).get("requirements") or []
+        for r in reqs:
+            if not _requirement_satisfied(r, state):
+                rep.error(
+                    f"[1b] Semantically unreachable: event {e['id']} (index {e['index']}) "
+                    f"requires '{r}' but the state accumulated from earlier events is "
+                    f"{ {k: v for k, v in state.items() if k.startswith('eve.')} }"
+                )
+        # Apply this event's state delta to the simulated state (max stats are
+        # monotonic non-decreasing; take the max so a later lower value does not
+        # reduce the ceiling).
+        for key, val in (e.get("state_delta_out") or {}).items():
+            if isinstance(key, str) and isinstance(val, int):
+                state[key] = max(state.get(key, 0), val)
 
 
 def check_dead_events(plan: dict, rep: ValidationReport):

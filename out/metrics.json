@@ -1,18 +1,18 @@
 {
-  "total_events": 18,
-  "registered_triggers": 18,
+  "total_events": 7,
+  "registered_triggers": 7,
   "combinatorial_cost": {
-    "path_count": 729,
-    "node_count": 18,
-    "time_cave_paths_at_depth": 262144,
-    "time_cave_nodes_at_depth": 524287,
-    "branch_cost_ratio": 0.0028
+    "path_count": 9,
+    "node_count": 7,
+    "time_cave_paths_at_depth": 128,
+    "time_cave_nodes_at_depth": 255,
+    "branch_cost_ratio": 0.0703
   },
   "all_events_reachable": true,
-  "rpyc_artifacts": 25,
+  "rpyc_artifacts": 10,
   "rpa_exists": true,
   "distribution_zip_exists": true,
-  "saliency_min": 830.0,
+  "saliency_min": 940.0,
   "saliency_max": 1000.0,
   "glossary_entries": 27,
   "all_green": true

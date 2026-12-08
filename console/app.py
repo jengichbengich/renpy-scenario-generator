@@ -303,12 +303,19 @@ def phase_5_data() -> dict:
         # find assignments in python blocks
         delta_match = _delta_matches(rpy_text, event.get("state_delta_out", {}))
         menu_changes_state = _menu_changes_state(rpy_text)
+        # An event "changes state" (not an idiot plot) if either its menu options
+        # mutate state OR its top-level delta block does. Non-branching events have
+        # no menu but always carry a non-empty state_delta_out, so they advance the
+        # player's state and are legitimately approvable.
+        has_delta = bool(event.get("state_delta_out"))
         rows.append({
             "event_id": eid,
             "index": idx,
             "file": f.name,
             "delta_match": delta_match,
             "menu_changes_state": menu_changes_state,
+            "has_delta": has_delta,
+            "changes_state": menu_changes_state or has_delta,
             "state_delta_out": event.get("state_delta_out", {}),
             "is_final": event.get("is_final"),
         })
@@ -826,7 +833,7 @@ def phase_is_freezable(pid: int) -> bool:
         return bool(rep.get("green")) and not rep.get("warnings")
     if pid == 5:
         evs = phase_5_data().get("events", [])
-        return bool(evs) and all(e.get("delta_match") and e.get("menu_changes_state") for e in evs)
+        return bool(evs) and all(e.get("delta_match") and e.get("changes_state") for e in evs)
     if pid == 6:
         return _no_red(phase_6_data()["checks"])
     if pid == 7:

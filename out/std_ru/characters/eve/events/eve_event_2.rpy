@@ -1,10 +1,10 @@
 label eve_event_2:
     python:
-        eve.love.max = 15
-        eve.sub.max = 15
-        eve.dom.max = 15
+        eve.love.max = 25
+        eve.sub.max = 25
+        eve.dom.max = 25
     "Ева смотрит на игрока с едва уловимой улыбкой."
-    "Она обдумывает момент: первый совместный урок; лёгкое доверие."
+    "She considers the moment: обсудить прошлый опыт; выбор близости (жанр: Love Status)."
     "И она взвешивает, что будет дальше, и какой это будет для неё ценой."
     "В комнате тихо, кроме гудения проектора."
     "Между ними повисла пауза, тяжёлая от невысказанных слов."
@@ -16,13 +16,9 @@ label eve_event_2:
     "Она на мгновение отводит взгляд, а затем снова смотрит на него."
     menu:
         "decision_a":
-            python:
-                eve.set_decision("a", True)
-            "Выбор «decision_a» нависает над ними."
+            jump eve_event_2_branch_2a
         "decision_b":
-            python:
-                eve.set_decision("b", True)
-            "Выбор «decision_b» нависает над ними."
+            jump eve_event_2_branch_2b
     python:
         engine.move_to(GameAvailableRoom.INSTITUTE_HALL)
         guide_manager.get_story(GameStory.EVE).current_step = GameAvailableEvent.EVE_EVENT_3

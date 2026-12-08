@@ -5,7 +5,10 @@
   ],
   "python_blocks": 0,
   "compiled_blocks": [],
-  "jumps": [],
-  "line_count": 29,
-  "sha256": "1caccedfb5bb981dbe28c16a703a28935b269c40fa089e0ded3fc4e52dc19658"
+  "jumps": [
+    "eve_event_2_branch_2a",
+    "eve_event_2_branch_2b"
+  ],
+  "line_count": 25,
+  "sha256": "9e20affae2047b2cc1e4d48ac419587b17904bae3a9f92ad6227e4d3c459f3d4"
 }

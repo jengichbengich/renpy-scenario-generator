@@ -11,9 +11,7 @@
     "eve.dom.max": 25
   },
   "returns_to": "GAME_LOOP_LABEL",
-  "branch_files": [
-    "eve_event_4.rpy"
-  ],
-  "lines": 31,
+  "branch_files": [],
+  "lines": 20,
   "menu_changes_state": true
 }

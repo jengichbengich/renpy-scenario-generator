@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from . import Agent
+from .llm_client import generate_with_fallback, load_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -34,8 +35,8 @@ class WorldDesigner(Agent):
         ).format(setting=setting)
 
     def generate(self, context: dict) -> dict:
-        """Deterministic connected room graph for the Eve arc."""
-        return {
+        """Connected room graph for the Eve arc — LLM-backed when configured, deterministic fallback otherwise."""
+        fallback = {
             "version": "1.0",
             "rooms": [
                 {
@@ -68,6 +69,8 @@ class WorldDesigner(Agent):
                 },
             ],
         }
+        result, _meta = generate_with_fallback(self.prompt(context), load_schema("world.json"), fallback)
+        return result
 
 
 if __name__ == "__main__":

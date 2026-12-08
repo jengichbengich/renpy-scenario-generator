@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 
 from . import Agent
+from .llm_client import generate_with_fallback, load_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 EVENTS_DIR = ROOT / "out" / "std" / "characters"
@@ -37,11 +38,12 @@ def _deltas_block(delta: dict) -> list[str]:
     return lines
 
 
-def _dialogue(name: str, goal: str, idx: int, n_lines: int) -> list[str]:
+def _template_dialogue(name: str, goal: str, idx: int, n_lines: int) -> list[str]:
     """Produce coherent placeholder dialogue anchored on the event's local goal.
 
     Always includes a causal connector (НО/ПОЭТОМУ / so / therefore) so that
-    each scene flows logically from the previous one (check 5)."""
+    each scene flows logically from the previous one (check 5). This is the
+    deterministic fallback used when no LLM endpoint is configured."""
     base = [
         f"{name.title()} looks at the player with a faint smile.",
         f"She considers the moment: {goal}.",
@@ -61,6 +63,46 @@ def _dialogue(name: str, goal: str, idx: int, n_lines: int) -> list[str]:
         out.append(filler[i % len(filler)])
         i += 1
     return out[:n_lines]
+
+
+# Schema for the dialogue the LLM is asked to produce. The structure (delta
+# block, menu, jumps) is built deterministically from the arc-plan contract;
+# only the dialogue content is delegated to the model.
+_DIALOGUE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "dialogue": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["dialogue"],
+}
+
+
+def _generate_dialogue(name: str, goal: str, idx: int, n_lines: int) -> list[str]:
+    """Produce the dialogue lines for an event via the LLM layer.
+
+    The LLM is asked to return ``{"dialogue": [line, ...]}`` anchored on the
+    event's local goal. When no endpoint is configured (or the model fails to
+    produce valid JSON after retries) we fall back to the deterministic template
+    dialogue, so the pipeline is always runnable and schema-valid. The returned
+    list is normalized to exactly ``n_lines`` lines.
+    """
+    prompt = (
+        f"Write {n_lines} lines of Russian dialogue for a Ren'Py scene. "
+        f"The character is '{name.title()}' and the local goal of this event is: "
+        f"'{goal}'. Each line must be a single string. The conversation should "
+        f"flow logically from the previous event and contain at least one causal "
+        f"connector (но/поэтому/so/therefore). Return JSON: "
+        f'{{"dialogue": ["line1", "line2", ...]}} with exactly {n_lines} lines.'
+    )
+    fallback = {"dialogue": _template_dialogue(name, goal, idx, n_lines)}
+    result, _meta = generate_with_fallback(prompt, _DIALOGUE_SCHEMA, fallback)
+    lines = result.get("dialogue") or fallback["dialogue"]
+    # Normalize to exactly n_lines (pad with template filler if the model underdelivered).
+    lines = [str(x) for x in lines if str(x).strip()]
+    pad = _template_dialogue(name, goal, idx, n_lines)
+    while len(lines) < n_lines:
+        lines.append(pad[len(lines) % len(pad)])
+    return lines[:n_lines]
 
 
 def generate_event(
@@ -92,34 +134,33 @@ def generate_event(
     scene_ratio = config.get("P6.1", {}).get("scene_siquel_ratio", 0.6)
     n_lines = int(round(12 * scene_ratio + 4))  # ~11 lines at ratio 0.6
 
-    dialogue = _dialogue(name, local_goal, idx, n_lines)
+    dialogue = _generate_dialogue(name, local_goal, idx, n_lines)
 
-    # Build the menu. If there are branches, each branch is a menu option that
-    # jumps to its merge target and sets a decision (so state changes). Otherwise,
-    # we still emit a two-option menu where both set different decisions, to satisfy
-    # the "menu changes state" / false-hinge requirement.
+    # Build the menu. Branching events expose one option per branch, each jumping
+    # to its merge target and setting a decision (so the choice changes state).
+    # Non-branching events are linear: they have no menu at all — their top-level
+    # delta block already advances the player's state, so there is nothing to choose.
+    # This removes the old set_decision stubs that changed no observable state.
     if branches:
-        menu_options = []
-        for b in branches:
-            menu_options.append((b["id"], b["condition"], b["merges_to"]))
+        menu_options = [(b["id"], b["condition"], b["merges_to"]) for b in branches]
     else:
-        # Non-branching event: a single meaningful choice that still changes state.
-        menu_options = [("a", "decision_a", None), ("b", "decision_b", None)]
+        menu_options = []
 
     lines = [f"label {label}:"]
     lines.append("    python:")
     lines.extend(_deltas_block(delta))
     for d in dialogue:
         lines.append(f'    "{d}"')
-    lines.append("    menu:")
-    for opt_id, condition, merge_to in menu_options:
-        lines.append(f'        "{condition}":')
-        lines.append("            python:")
-        lines.append(f'                eve.set_decision("{opt_id}", True)')
-        # A short branch dialogue line.
-        lines.append(f'            "The choice of {condition} settles over them."')
-        if merge_to:
-            lines.append(f"            jump {merge_to}")
+    if menu_options:
+        lines.append("    menu:")
+        for opt_id, condition, merge_to in menu_options:
+            lines.append(f'        "{condition}":')
+            lines.append("            python:")
+            lines.append(f'                eve.set_decision("{opt_id}", True)')
+            # A short branch dialogue line.
+            lines.append(f'            "The choice of {condition} settles over them."')
+            if merge_to:
+                lines.append(f"            jump {merge_to}")
 
     # Non-branching events fall through to the post-menu block that advances
     # the story step and returns to the game loop. Branching events jump to

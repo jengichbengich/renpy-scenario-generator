@@ -3,7 +3,7 @@
   "file": "std/characters/eve/events/eve_event_6.rpy",
   "label": "eve_event_6",
   "assertions_before": [
-    "love.max >= 25"
+    "love.max >= 40"
   ],
   "state_delta_required": {
     "eve.love.max": 40,
@@ -11,9 +11,7 @@
     "eve.dom.max": 40
   },
   "returns_to": "GAME_LOOP_LABEL",
-  "branch_files": [
-    "eve_event_7.rpy"
-  ],
-  "lines": 31,
+  "branch_files": [],
+  "lines": 20,
   "menu_changes_state": true
 }
