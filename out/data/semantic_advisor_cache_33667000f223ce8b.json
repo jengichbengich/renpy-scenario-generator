@@ -1,0 +1,84 @@
+{
+  "cda_candidates": [
+    {
+      "cda": "True freedom is not the absence of constraints, but the conscious acceptance of the specific constraints that define one's identity.",
+      "irony_level": "deep",
+      "sides_balanced": true
+    },
+    {
+      "cda": "The more Eve tries to escape her predetermined role, the more she reinforces the very structure she seeks to overthrow.",
+      "irony_level": "moderate",
+      "sides_balanced": true
+    },
+    {
+      "cda": "Knowledge is the ultimate tool for liberation, yet it often serves as the primary mechanism of control.",
+      "irony_level": "deep",
+      "sides_balanced": true
+    },
+    {
+      "cda": "Authenticity is a performance, and the most genuine self is often the one that most convincingly hides the truth.",
+      "irony_level": "moderate",
+      "sides_balanced": true
+    },
+    {
+      "cda": "Order is necessary for survival, but it inevitably leads to stagnation and loss of potential.",
+      "irony_level": "flat",
+      "sides_balanced": true
+    }
+  ],
+  "controlling_idea_candidates": [
+    {
+      "value": "Autonomy",
+      "cause": "The realization that external validation is an illusion"
+    },
+    {
+      "value": "Connection",
+      "cause": "The breaking of an isolated, self-referential loop"
+    },
+    {
+      "value": "Acceptance",
+      "cause": "The confrontation with the inescapable nature of fate"
+    }
+  ],
+  "genre_combinations": [
+    {
+      "external": [
+        "Thriller",
+        "Society"
+      ],
+      "internal": [
+        "Moral",
+        "Worldview"
+      ],
+      "hybridization": 2,
+      "audit_required": true,
+      "risk": "High risk of the thriller pacing overriding the moral introspection, leading to a disjointed narrative."
+    },
+    {
+      "external": [
+        "Action",
+        "Love"
+      ],
+      "internal": [
+        "Status",
+        "Moral"
+      ],
+      "hybridization": 1,
+      "audit_required": false,
+      "risk": "Moderate risk of the action set pieces overshadowing the subtle status shifts and moral dilemmas."
+    },
+    {
+      "external": [
+        "Horror",
+        "Society"
+      ],
+      "internal": [
+        "Worldview",
+        "Moral"
+      ],
+      "hybridization": 3,
+      "audit_required": true,
+      "risk": "High risk of the horror elements becoming too abstract or metaphorical, losing the concrete societal critique."
+    }
+  ]
+}

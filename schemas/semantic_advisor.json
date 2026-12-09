@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Semantic advisor candidates (M2, Phase 1)",
+  "description": "Candidate CDA / controlling idea / genre combinations produced by the Semantic Advisor for the operator to select.",
+  "type": "object",
+  "required": ["cda_candidates", "controlling_idea_candidates", "genre_combinations"],
+  "properties": {
+    "cda_candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["cda", "irony_level"],
+        "properties": {
+          "cda": {"type": "string"},
+          "irony_level": {"type": "string", "enum": ["deep", "moderate", "flat"]},
+          "sides_balanced": {"type": "boolean"}
+        }
+      }
+    },
+    "controlling_idea_candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["value", "cause"],
+        "properties": {
+          "value": {"type": "string"},
+          "cause": {"type": "string"}
+        }
+      }
+    },
+    "genre_combinations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["external", "internal", "hybridization"],
+        "properties": {
+          "external": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "enum": ["Action", "War", "Horror", "Crime", "Thriller", "Western", "Love", "Performance", "Society"] }
+          },
+          "internal": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "enum": ["Status", "Moral", "Worldview"] }
+          },
+          "hybridization": {"type": "integer"},
+          "audit_required": {"type": "boolean"},
+          "risk": {"type": "string"}
+        }
+      }
+    }
+  }
+}

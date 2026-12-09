@@ -1,46 +1,48 @@
 {
-  "id": "eve",
-  "name": "Eve",
-  "role": "учительница",
-  "config_ref": "eve_arc_v1",
+  "id": "protagonist_01",
+  "name": "Elias Thorne",
+  "role": "Protagonist",
+  "config_ref": "config_v1.0",
   "arc_type": "positive_change",
   "need": {
-    "psychological": "научиться доверять без контроля",
-    "moral": "выбрать другого, а не себя"
+    "psychological": "To accept that vulnerability is a source of strength rather than a weakness to be hidden.",
+    "moral": "To balance personal ambition with the well-being of those closest to him."
   },
-  "desire": "сохранить контроль над отношениями",
-  "ghost": "покинувший её партнёр, который ушёл из-за её «надёжности»",
-  "lie": "если я буду достаточно предсказуема, меня не бросят",
-  "truth": "я люблю, но иногда нужно отпустить",
+  "desire": "To achieve professional success and secure his family's financial stability.",
+  "ghost": "The memory of his father's failure and the shame that followed.",
+  "lie": "He can control everything by keeping others at a safe distance.",
+  "truth": "Connection and trust are the keys to overcoming his past and future challenges.",
   "stats_initial": {
     "love": {
-      "value": 0,
-      "max": 0
+      "value": 10,
+      "max": 10
     },
     "sub": {
-      "value": 0,
-      "max": 0
+      "value": 5,
+      "max": 5
     },
     "dom": {
-      "value": 0,
-      "max": 0
+      "value": 15,
+      "max": 15
     }
   },
   "story_steps": [
     {
       "id": "step_1",
-      "requirements": []
+      "requirements": [
+        "love.max >= 10"
+      ]
     },
     {
       "id": "step_2",
       "requirements": [
-        "love.max >= 15"
+        "love.max >= 20"
       ]
     },
     {
       "id": "step_3",
       "requirements": [
-        "love.max >= 25"
+        "love.max >= 30"
       ]
     },
     {
@@ -48,31 +50,38 @@
       "requirements": [
         "love.max >= 40"
       ]
+    },
+    {
+      "id": "step_5",
+      "requirements": [
+        "love.max >= 50"
+      ]
     }
   ],
   "opponents": [
     {
-      "id": "lucy",
+      "id": "antagonist_01",
       "type": "true_opponent",
       "conflicts_with": [
-        "molly"
+        "antagonist_02"
       ]
     },
     {
-      "id": "molly",
+      "id": "antagonist_02",
       "type": "secondary",
       "conflicts_with": [
-        "lucy"
+        "antagonist_01"
       ]
     }
   ],
   "status_markers": {
     "high": [
-      "ведёт урок уверенно",
-      "знает всех по именам"
+      "determined",
+      "ambitious"
     ],
     "low": [
-      "сомневается в себе после критики"
+      "vulnerable",
+      "distant"
     ]
   }
 }

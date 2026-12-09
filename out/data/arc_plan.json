@@ -1,64 +1,46 @@
 {
-  "arc_id": "EVE_MAIN",
-  "character_id": "eve",
+  "arc_id": "ARC_PROT_01",
+  "character_id": "protagonist_01",
   "total_events": 7,
   "budget": {
     "max_branches_per_node": 2,
     "max_endings": 1,
-    "max_depth": 7
+    "max_depth": 6
   },
   "bottlenecks": [
+    2,
     3,
-    5
+    4,
+    5,
+    6,
+    7
   ],
   "events": [
     {
-      "id": "EVE_EVENT_1",
+      "id": "PROTAGONIST_01_EVENT_1",
       "index": 1,
       "story_step": "step_1",
       "entry_gate": {
         "requirements": [],
-        "trigger_hint": "event 1 becomes available when story_step step_1 requirements are met"
+        "trigger_hint": "Game start"
       },
-      "local_goal": "слияние: укрепление после выбора",
+      "local_goal": "Establish baseline relationship and initial conflict",
       "escalation_from_prev": null,
       "state_delta_out": {
-        "eve.love.max": 15,
-        "eve.sub.max": 15,
-        "eve.dom.max": 15
-      },
-      "branches": null,
-      "is_bottleneck": false,
-      "is_final": false,
-      "cooldown": null
-    },
-    {
-      "id": "EVE_EVENT_2",
-      "index": 2,
-      "story_step": "step_2",
-      "entry_gate": {
-        "requirements": [
-          "love.max >= 15"
-        ],
-        "trigger_hint": "event 2 becomes available when story_step step_2 requirements are met"
-      },
-      "local_goal": "обсудить прошлый опыт; выбор близости (жанр: Love Status)",
-      "escalation_from_prev": "EVE_EVENT_1",
-      "state_delta_out": {
-        "eve.love.max": 25,
-        "eve.sub.max": 25,
-        "eve.dom.max": 25
+        "eve.love.max": 20,
+        "trust": 0,
+        "conflict": 1
       },
       "branches": [
         {
-          "id": "2a",
-          "condition": "decision_a",
-          "merges_to": "EVE_EVENT_3"
+          "id": "branch_cooperative",
+          "condition": "player chooses cooperative dialogue",
+          "merges_to": "PROTAGONIST_01_EVENT_2"
         },
         {
-          "id": "2b",
-          "condition": "decision_b",
-          "merges_to": "EVE_EVENT_3"
+          "id": "branch_confrontational",
+          "condition": "player chooses confrontational dialogue",
+          "merges_to": "PROTAGONIST_01_EVENT_3"
         }
       ],
       "is_bottleneck": false,
@@ -66,123 +48,178 @@
       "cooldown": null
     },
     {
-      "id": "EVE_EVENT_3",
+      "id": "PROTAGONIST_01_EVENT_2",
+      "index": 2,
+      "story_step": "step_1",
+      "entry_gate": {
+        "requirements": [
+          "love.max >= 10"
+        ],
+        "trigger_hint": "After cooperative choice"
+      },
+      "local_goal": "Deepen trust through shared vulnerability",
+      "escalation_from_prev": "PROTAGONIST_01_EVENT_1",
+      "state_delta_out": {
+        "eve.love.max": 20,
+        "trust": 1,
+        "conflict": 1
+      },
+      "branches": [
+        {
+          "id": "branch_loyal",
+          "condition": "character remains loyal to the group",
+          "merges_to": "PROTAGONIST_01_EVENT_4"
+        },
+        {
+          "id": "branch_doubt",
+          "condition": "character begins to doubt the group",
+          "merges_to": "PROTAGONIST_01_EVENT_4"
+        }
+      ],
+      "is_bottleneck": true,
+      "is_final": false,
+      "cooldown": null
+    },
+    {
+      "id": "PROTAGONIST_01_EVENT_3",
       "index": 3,
       "story_step": "step_2",
       "entry_gate": {
         "requirements": [
-          "love.max >= 15"
+          "love.max >= 20"
         ],
-        "trigger_hint": "event 3 becomes available when story_step step_2 requirements are met"
+        "trigger_hint": "After confrontational choice"
       },
-      "local_goal": "слияние: укрепление после выбора",
-      "escalation_from_prev": "EVE_EVENT_2",
+      "local_goal": "Force a reckoning that raises stakes",
+      "escalation_from_prev": "PROTAGONIST_01_EVENT_2",
       "state_delta_out": {
-        "eve.love.max": 25,
-        "eve.sub.max": 25,
-        "eve.dom.max": 25
+        "eve.love.max": 30,
+        "trust": 0,
+        "conflict": 2
       },
-      "branches": null,
+      "branches": [
+        {
+          "id": "branch_apologize",
+          "condition": "character offers a sincere apology",
+          "merges_to": "PROTAGONIST_01_EVENT_4"
+        },
+        {
+          "id": "branch_double_down",
+          "condition": "character doubles down on their stance",
+          "merges_to": "PROTAGONIST_01_EVENT_4"
+        }
+      ],
       "is_bottleneck": true,
       "is_final": false,
       "cooldown": null
     },
     {
-      "id": "EVE_EVENT_4",
+      "id": "PROTAGONIST_01_EVENT_4",
       "index": 4,
       "story_step": "step_3",
       "entry_gate": {
         "requirements": [
-          "love.max >= 25"
+          "love.max >= 30"
         ],
-        "trigger_hint": "event 4 becomes available when story_step step_3 requirements are met"
+        "trigger_hint": "All paths converge at the midpoint crisis"
       },
-      "local_goal": "кризис: сомнение в контроле vs доверие (жанр: Love Status)",
-      "escalation_from_prev": "EVE_EVENT_3",
+      "local_goal": "Resolve the midpoint crisis and redefine the relationship",
+      "escalation_from_prev": "PROTAGONIST_01_EVENT_3",
       "state_delta_out": {
         "eve.love.max": 40,
-        "eve.sub.max": 40,
-        "eve.dom.max": 40
+        "trust": 1,
+        "conflict": 2
       },
       "branches": [
         {
-          "id": "4a",
-          "condition": "decision_a",
-          "merges_to": "EVE_EVENT_5"
+          "id": "branch_accept",
+          "condition": "character accepts the new reality",
+          "merges_to": "PROTAGONIST_01_EVENT_5"
         },
         {
-          "id": "4b",
-          "condition": "decision_b",
-          "merges_to": "EVE_EVENT_5"
+          "id": "branch_resist",
+          "condition": "character resists the change",
+          "merges_to": "PROTAGONIST_01_EVENT_6"
         }
       ],
-      "is_bottleneck": false,
-      "is_final": false,
-      "cooldown": null
-    },
-    {
-      "id": "EVE_EVENT_5",
-      "index": 5,
-      "story_step": "step_3",
-      "entry_gate": {
-        "requirements": [
-          "love.max >= 25"
-        ],
-        "trigger_hint": "event 5 becomes available when story_step step_3 requirements are met"
-      },
-      "local_goal": "слияние: укрепление после выбора",
-      "escalation_from_prev": "EVE_EVENT_4",
-      "state_delta_out": {
-        "eve.love.max": 40,
-        "eve.sub.max": 40,
-        "eve.dom.max": 40
-      },
-      "branches": null,
       "is_bottleneck": true,
       "is_final": false,
       "cooldown": null
     },
     {
-      "id": "EVE_EVENT_6",
+      "id": "PROTAGONIST_01_EVENT_5",
+      "index": 5,
+      "story_step": "step_3",
+      "entry_gate": {
+        "requirements": [
+          "love.max >= 30"
+        ],
+        "trigger_hint": "After accepting the new reality"
+      },
+      "local_goal": "Build a foundation for the final act",
+      "escalation_from_prev": "PROTAGONIST_01_EVENT_4",
+      "state_delta_out": {
+        "eve.love.max": 40,
+        "trust": 2,
+        "conflict": 3
+      },
+      "branches": [
+        {
+          "id": "branch_sacrifice",
+          "condition": "character makes a personal sacrifice",
+          "merges_to": "PROTAGONIST_01_EVENT_7"
+        },
+        {
+          "id": "branch_compromise",
+          "condition": "character seeks a compromise",
+          "merges_to": "PROTAGONIST_01_EVENT_7"
+        }
+      ],
+      "is_bottleneck": true,
+      "is_final": false,
+      "cooldown": null
+    },
+    {
+      "id": "PROTAGONIST_01_EVENT_6",
       "index": 6,
       "story_step": "step_4",
       "entry_gate": {
         "requirements": [
           "love.max >= 40"
         ],
-        "trigger_hint": "event 6 becomes available when story_step step_4 requirements are met"
+        "trigger_hint": "After resisting the change"
       },
-      "local_goal": "кульминация: ключевой выбор и принятие (жанр: Love Status)",
-      "escalation_from_prev": "EVE_EVENT_5",
+      "local_goal": "Navigate the consequences of resistance",
+      "escalation_from_prev": "PROTAGONIST_01_EVENT_5",
       "state_delta_out": {
-        "eve.love.max": 40,
-        "eve.sub.max": 40,
-        "eve.dom.max": 40
+        "eve.love.max": 50,
+        "trust": 1,
+        "conflict": 3
       },
       "branches": null,
-      "is_bottleneck": false,
+      "is_bottleneck": true,
       "is_final": false,
       "cooldown": null
     },
     {
-      "id": "EVE_EVENT_7",
+      "id": "PROTAGONIST_01_EVENT_7",
       "index": 7,
-      "story_step": "step_4",
+      "story_step": "step_5",
       "entry_gate": {
         "requirements": [
-          "love.max >= 40"
+          "love.max >= 50"
         ],
-        "trigger_hint": "event 7 becomes available when story_step step_4 requirements are met"
+        "trigger_hint": "All paths converge at the final act"
       },
-      "local_goal": "финал: принятие истины и освобождение",
-      "escalation_from_prev": "EVE_EVENT_6",
+      "local_goal": "Deliver the final resolution and emotional payoff",
+      "escalation_from_prev": "PROTAGONIST_01_EVENT_6",
       "state_delta_out": {
-        "eve.love.max": 40,
-        "eve.sub.max": 40,
-        "eve.dom.max": 40
+        "eve.love.max": 50,
+        "trust": 3,
+        "conflict": 4
       },
       "branches": null,
-      "is_bottleneck": false,
+      "is_bottleneck": true,
       "is_final": true,
       "cooldown": null
     }

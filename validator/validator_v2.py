@@ -209,10 +209,11 @@ def _top_level_delta(text: str) -> dict[str, str]:
 def check_delta(plan: dict, std_dir: Path, rep: ValidationReport):
     """1. Delta check: generated .rpy python block matches state_delta_out."""
     events = plan["events"]
+    char = plan.get("character_id", "eve")
     for e in events:
         idx = e["index"]
-        label = f"eve_event_{idx}"
-        rpy_path = std_dir / "characters" / "eve" / "events" / f"{label}.rpy"
+        label = f"{char}_event_{idx}"
+        rpy_path = std_dir / "characters" / char / "events" / f"{label}.rpy"
         if not rpy_path.exists():
             rep.error(f"[1] Missing generated file: {rpy_path}")
             continue
@@ -387,10 +388,11 @@ def check_false_hinges(plan: dict, std_dir: Path, rep: ValidationReport):
         post-branch states, not merely the ``merges_to`` target ids.
     """
     events = plan["events"]
+    char = plan.get("character_id", "eve")
     for e in events:
         idx = e["index"]
-        label = f"eve_event_{idx}"
-        rpy_path = std_dir / "characters" / "eve" / "events" / f"{label}.rpy"
+        label = f"{char}_event_{idx}"
+        rpy_path = std_dir / "characters" / char / "events" / f"{label}.rpy"
         if not rpy_path.exists():
             continue  # already reported in delta check
 
@@ -420,7 +422,7 @@ def check_false_hinges(plan: dict, std_dir: Path, rep: ValidationReport):
                 )
                 continue
             # Resolve the branch label file (same directory, _branches.rpy).
-            branch_file = rpy_path.parent / f"eve_event_{idx}_branches.rpy"
+            branch_file = rpy_path.parent / f"{char}_event_{idx}_branches.rpy"
             if not branch_file.exists():
                 rep.error(
                     f"[2] False hinge: event {e['id']} (index {idx}) option '{cond}' "

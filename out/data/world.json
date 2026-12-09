@@ -2,49 +2,87 @@
   "version": "1.0",
   "rooms": [
     {
-      "name": "INSTITUTE_HALL",
+      "name": "HUB",
       "exits": [
-        "LIBRARY",
-        "MC_ROOM",
-        "STREET"
+        "OFFICE",
+        "KITCHEN",
+        "BEDROOM",
+        "BATHROOM",
+        "GARAGE"
       ],
       "map_type": "REAL_LIFE",
       "present_characters": [
-        "eve"
+        "alex",
+        "sam"
       ],
-      "sublocations": []
+      "sublocations": [
+        "FRONT_DOOR",
+        "KITCHEN_TABLE"
+      ]
     },
     {
-      "name": "LIBRARY",
+      "name": "OFFICE",
       "exits": [
-        "INSTITUTE_HALL"
+        "HUB"
       ],
       "map_type": "REAL_LIFE",
       "present_characters": [
-        "eve"
+        "alex"
       ],
-      "sublocations": []
+      "sublocations": [
+        "DESK",
+        "BOOKSHELF"
+      ]
     },
     {
-      "name": "MC_ROOM",
+      "name": "KITCHEN",
       "exits": [
-        "INSTITUTE_HALL"
+        "HUB"
       ],
       "map_type": "REAL_LIFE",
       "present_characters": [
-        "eve",
-        "lucy"
+        "sam"
       ],
-      "sublocations": []
+      "sublocations": [
+        "FRIDGE",
+        "STOVE"
+      ]
     },
     {
-      "name": "STREET",
+      "name": "BEDROOM",
       "exits": [
-        "INSTITUTE_HALL"
+        "HUB"
       ],
       "map_type": "REAL_LIFE",
       "present_characters": [],
-      "sublocations": []
+      "sublocations": [
+        "BED",
+        "WARDROBE"
+      ]
+    },
+    {
+      "name": "BATHROOM",
+      "exits": [
+        "HUB"
+      ],
+      "map_type": "REAL_LIFE",
+      "present_characters": [],
+      "sublocations": [
+        "SINK",
+        "TUB"
+      ]
+    },
+    {
+      "name": "GARAGE",
+      "exits": [
+        "HUB"
+      ],
+      "map_type": "REAL_LIFE",
+      "present_characters": [],
+      "sublocations": [
+        "CAR",
+        "TOOLS"
+      ]
     }
   ]
 }

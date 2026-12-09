@@ -2,17 +2,17 @@
   "total_events": 7,
   "registered_triggers": 7,
   "combinatorial_cost": {
-    "path_count": 9,
+    "path_count": 91,
     "node_count": 7,
     "time_cave_paths_at_depth": 128,
     "time_cave_nodes_at_depth": 255,
-    "branch_cost_ratio": 0.0703
+    "branch_cost_ratio": 0.7109
   },
   "all_events_reachable": true,
-  "rpyc_artifacts": 10,
+  "rpyc_artifacts": 13,
   "rpa_exists": true,
   "distribution_zip_exists": true,
-  "saliency_min": 940.0,
+  "saliency_min": 945.0,
   "saliency_max": 1000.0,
   "glossary_entries": 27,
   "all_green": true

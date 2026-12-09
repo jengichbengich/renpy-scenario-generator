@@ -79,8 +79,15 @@ def main() -> int:
     world = load_data("world.json")
 
     char_name = card["id"]
+    # Per-character stats are authoritative in the card's stats_initial (the static
+    # ontology only defines "eve", so an LLM-generated character id would otherwise
+    # resolve to an empty stats dict and the simulation would fail on char.love).
+    # Merge the schema's stats first, then let the card override/add per-character
+    # values.
+    schema_stats = (schema.get("characters", {}).get(char_name) or {}).get("stats", {})
+    merged_stats = {**schema_stats, **(card.get("stats_initial") or {})}
     stats = {}
-    for stat_name, stat in (schema.get("characters", {}).get(char_name) or {}).get("stats", {}).items():
+    for stat_name, stat in merged_stats.items():
         stats[stat_name] = ns["Stat"](
             value=stat.get("value", 0),
             max_value=stat.get("max", 0),

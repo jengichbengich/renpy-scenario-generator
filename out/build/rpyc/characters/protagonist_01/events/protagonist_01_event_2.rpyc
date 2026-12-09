@@ -1,0 +1,14 @@
+{
+  "source": "protagonist_01_event_2.rpy",
+  "labels": [
+    "protagonist_01_event_2"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [
+    "protagonist_01_event_2_branch_branch_loyal",
+    "protagonist_01_event_2_branch_branch_doubt"
+  ],
+  "line_count": 25,
+  "sha256": "96bc7208150d200e727193d5d791cd5c445a107f643ebc4c1c804022989a6328"
+}

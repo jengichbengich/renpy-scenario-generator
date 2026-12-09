@@ -1,0 +1,14 @@
+{
+  "source": "protagonist_01_event_3.rpy",
+  "labels": [
+    "protagonist_01_event_3"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [
+    "protagonist_01_event_3_branch_branch_apologize",
+    "protagonist_01_event_3_branch_branch_double_down"
+  ],
+  "line_count": 25,
+  "sha256": "43e50369780f8ffc6171bb71dac6be3d100baa6c4a58b69412c84d11daa4e43d"
+}

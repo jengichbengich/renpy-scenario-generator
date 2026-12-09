@@ -1,0 +1,15 @@
+{
+  "source": "protagonist_01_event_5_branches.rpy",
+  "labels": [
+    "protagonist_01_event_5_branch_branch_sacrifice",
+    "protagonist_01_event_5_branch_branch_compromise"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [
+    "protagonist_01_event_7",
+    "protagonist_01_event_7"
+  ],
+  "line_count": 11,
+  "sha256": "1cf68ad7189d336839806d3dba0c2a3d938eb14e86b913471e513d177e7b9952"
+}

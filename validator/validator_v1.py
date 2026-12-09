@@ -210,7 +210,14 @@ def check_current_step_vs_max(plan: dict, rep: ValidationReport, character_card:
     # Track the running max of love.max as we walk events by index.
     # The requirement for event N's story step must be satisfiable by the state
     # accumulated from events BEFORE N (N must not unlock its own step).
-    running_max = 0
+    # The character starts with an initial love.max (from the card's
+    # stats_initial) — that is part of the prior state and is what the engine
+    # simulation uses as its starting point, so seed the running max from it
+    # rather than 0. This makes the opening event's step satisfiable by the
+    # character's initial state (no "magical knowledge") instead of requiring a
+    # prior event to exist.
+    init_love_max = (character_card.get("stats_initial") or {}).get("love") or {}
+    running_max = int(init_love_max.get("max", 0)) if isinstance(init_love_max, dict) else 0
     for e in events:
         step = e.get("story_step")
         if step in step_reqs:

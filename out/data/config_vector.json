@@ -1,12 +1,12 @@
 {
   "P1.1": {
-    "cda": "чем глубже ты держишься за другого, тем больше тебе нужно отпустить себя",
+    "cda": "True freedom is not the absence of constraints, but the conscious acceptance of the specific constraints that define one's identity.",
     "irony_level": "deep",
     "sides_balanced": true
   },
   "P1.2": {
-    "value": "свобода выбора",
-    "cause": "научиться любить без контроля"
+    "value": "Autonomy",
+    "cause": "The realization that external validation is an illusion"
   },
   "P1.3": {
     "designing_principle": "дуга Евы построена как серия эскалирующих выборов: каждый выбор повышает потолок отношения и одновременно раскрывает её ложь"
@@ -43,12 +43,14 @@
   },
   "P4.1": {
     "genre_external": [
-      "Love"
+      "Thriller",
+      "Society"
     ]
   },
   "P4.2": {
     "genre_internal": [
-      "Status"
+      "Moral",
+      "Worldview"
     ]
   },
   "P4.3": {

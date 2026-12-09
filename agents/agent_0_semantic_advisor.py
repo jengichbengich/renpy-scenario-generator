@@ -44,13 +44,38 @@ class SemanticAdvisor(Agent):
             "genre_combinations[]."
         ).format(chars=chars)
 
-    def generate(self, context: dict) -> dict:
+    @staticmethod
+    def _cache_path(chars: list[str]) -> Path:
+        """Cache file path for the advisor's candidates, keyed by character set.
+
+        The advisor's prompt depends only on the character set (the stable
+        ontology), so its candidates are stable across page loads. Caching them
+        means viewing the phase-1 page (or re-selecting a CDA) does not trigger
+        a fresh LLM call every time, which keeps page renders fast and immune to
+        LLM latency/timeouts.
+        """
+        import hashlib
+        key = hashlib.sha1(",".join(sorted(chars)).encode("utf-8")).hexdigest()[:16]
+        return ROOT / "out" / "data" / f"semantic_advisor_cache_{key}.json"
+
+    def generate(self, context: dict, force: bool = False) -> dict:
         """Candidate generation — LLM-backed when configured, deterministic fallback otherwise.
 
-        Returns a dict of candidates for the human to choose from.
+        Returns a dict of candidates for the human to choose from. The result is
+        cached on disk (keyed by the character set) so repeated page loads do not
+        re-run the LLM; pass force=True to regenerate fresh candidates (used by the
+        phase-1 "regenerate" action).
         """
         schema = context.get("state_schema", {})
         chars = list(schema.get("characters", {}).keys())
+        cache = self._cache_path(chars)
+        if not force:
+            try:
+                if cache.exists():
+                    with open(cache, encoding="utf-8") as f:
+                        return json.load(f)
+            except Exception:
+                pass
 
         # Deterministic fallback (always schema-valid so the pipeline runs offline).
         cda_candidates = [
@@ -101,7 +126,16 @@ class SemanticAdvisor(Agent):
             "genre_combinations": genre_combinations,
         }
         # LLM-backed when configured; otherwise the deterministic fallback is used.
-        result, _meta = generate_with_fallback(self.prompt(context), None, fallback)
+        # Passing the schema lets the client validate + retry so the returned
+        # candidates always carry the keys the operator endpoint expects.
+        result, _meta = generate_with_fallback(self.prompt(context), load_schema("semantic_advisor.json"), fallback)
+        # Persist so subsequent page loads / CDA selections reuse it without a
+        # fresh LLM call. The result is always schema-valid (validated or fallback).
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
         return result
 
 

@@ -1,0 +1,15 @@
+{
+  "source": "protagonist_01_event_1_branches.rpy",
+  "labels": [
+    "protagonist_01_event_1_branch_branch_cooperative",
+    "protagonist_01_event_1_branch_branch_confrontational"
+  ],
+  "python_blocks": 0,
+  "compiled_blocks": [],
+  "jumps": [
+    "protagonist_01_event_2",
+    "protagonist_01_event_3"
+  ],
+  "line_count": 11,
+  "sha256": "fe79d5c161b68ec5c04d92e56f41f0c72c0f4a8e8712c027be936602ee4229b6"
+}

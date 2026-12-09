@@ -1,0 +1,41 @@
+{
+  "source": "triggers.rpy",
+  "labels": [],
+  "python_blocks": 1,
+  "compiled_blocks": [
+    {
+      "block": 0,
+      "code_size_bytes": 284,
+      "names": [
+        "_test_protagonist_01_event_1",
+        "_test_protagonist_01_event_2",
+        "_test_protagonist_01_event_3",
+        "_test_protagonist_01_event_4",
+        "_test_protagonist_01_event_5",
+        "_test_protagonist_01_event_6",
+        "_test_protagonist_01_event_7",
+        "register_trigger",
+        "Trigger"
+      ],
+      "consts": [
+        "PROTAGONIST_01_EVENT_1",
+        1000.0,
+        "PROTAGONIST_01_EVENT_2",
+        995.0,
+        "PROTAGONIST_01_EVENT_3",
+        985.0,
+        "PROTAGONIST_01_EVENT_4",
+        975.0,
+        "PROTAGONIST_01_EVENT_5",
+        965.0,
+        "PROTAGONIST_01_EVENT_6",
+        955.0,
+        "PROTAGONIST_01_EVENT_7",
+        945.0
+      ]
+    }
+  ],
+  "jumps": [],
+  "line_count": 81,
+  "sha256": "db2cb85956ea799d6837001b8e0a8c2f034a2e1591adab1b2e5e70de52f88f40"
+}

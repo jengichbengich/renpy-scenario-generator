@@ -30,6 +30,39 @@ from console import state  # noqa: E402
 
 app = Flask(__name__, template_folder=str(ROOT / "console" / "templates"))
 
+# Valid genre enums (must stay in sync with schemas/config_vector.json). The LLM is
+# free to propose free-form genres, so we map each candidate onto the nearest valid
+# enum value before writing it into config_vector.json.
+_GENRE_EXTERNAL = ["Action", "War", "Horror", "Crime", "Thriller", "Western", "Love", "Performance", "Society"]
+_GENRE_INTERNAL = ["Status", "Moral", "Worldview"]
+
+
+def _map_genre(value: str, valid: list[str]) -> str:
+    """Map a free-form genre string onto the nearest valid enum value.
+
+    Matching is case-insensitive and substring-based (e.g. "Psychological Thriller"
+    -> "Thriller"). Falls back to the first valid value when nothing matches, so the
+    result is always schema-valid.
+    """
+    v = str(value).strip()
+    for cand in valid:
+        if v.lower() == cand.lower():
+            return cand
+    for cand in valid:
+        if cand.lower() in v.lower():
+            return cand
+    return valid[0]
+
+
+def _normalize_genres(external, internal):
+    """Return (external, internal) with every entry mapped to a valid enum value."""
+    ext = [_map_genre(v, _GENRE_EXTERNAL) for v in (external or [])]
+    intg = [_map_genre(v, _GENRE_INTERNAL) for v in (internal or [])]
+    # Deduplicate while preserving order.
+    ext = list(dict.fromkeys(ext)) or [_GENRE_EXTERNAL[0]]
+    intg = list(dict.fromkeys(intg)) or [_GENRE_INTERNAL[0]]
+    return ext, intg
+
 
 # ---------------------------------------------------------------------------
 # Per-phase check computation (data-driven from artifacts)
@@ -276,7 +309,8 @@ def phase_4_data() -> dict:
 def phase_5_data() -> dict:
     """Event review — contract vs body delta."""
     plan = _read_json(ROOT / "out" / "data" / "arc_plan.json")
-    events_dir = ROOT / "out" / "std" / "characters" / "eve" / "events"
+    char = (plan or {}).get("character_id", "eve")
+    events_dir = ROOT / "out" / "std" / "characters" / char / "events"
     if plan is None or not events_dir.exists():
         return {"events": []}
     by_id = {e["id"]: e for e in plan.get("events", [])}
@@ -286,7 +320,7 @@ def phase_5_data() -> dict:
         if f.name.endswith("_branches.rpy"):
             continue
         # extract event id from filename
-        m = re.match(r"eve_event_(\d+)\.rpy", f.name)
+        m = re.match(rf"{re.escape(char)}_event_(\d+)\.rpy", f.name)
         if not m:
             continue
         idx = int(m.group(1))
@@ -360,9 +394,10 @@ def phase_6_data() -> dict:
     """Branch review — every plan branch must exist in its *_branches.rpy file
     and jump to its merges_to target (spec: branch review before freeze)."""
     plan = _read_json(ROOT / "out" / "data" / "arc_plan.json")
-    events_dir = ROOT / "out" / "std" / "characters" / "eve" / "events"
+    char = (plan or {}).get("character_id", "eve")
+    events_dir = ROOT / "out" / "std" / "characters" / char / "events"
     if plan is None or not events_dir.exists():
-        return {"branches": [], "green": False}
+        return {"branches": [], "checks": [], "green": False}
     by_id = {e["id"]: e for e in plan.get("events", [])}
     rows = []
     checks = []
@@ -370,11 +405,11 @@ def phase_6_data() -> dict:
         branches = e.get("branches") or []
         if not branches:
             continue
-        fname = f"eve_event_{e['index']}_branches.rpy"
+        fname = f"{char}_event_{e['index']}_branches.rpy"
         f = events_dir / fname
         text = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
         # Labels present in the file, e.g. "label eve_event_3_branch_3a:"
-        labels = set(re.findall(r"label\s+eve_event_\d+_branch_([a-z0-9]+):", text))
+        labels = set(re.findall(rf"label\s+{re.escape(char)}_event_\d+_branch_([a-z0-9]+):", text))
         plan_branch_ids = {b.get("id") for b in branches}
         missing = plan_branch_ids - labels
         extra = labels - plan_branch_ids
@@ -384,7 +419,7 @@ def phase_6_data() -> dict:
             bid = b.get("id")
             merges_to = (b.get("merges_to") or "").replace("_", "_")
             # find the label block and check its jump target
-            m = re.search(r"label\s+eve_event_\d+_branch_" + re.escape(bid) + r":\n(.*?)(?=\nlabel|\Z)", text, re.S)
+            m = re.search(rf"label\s+{re.escape(char)}_event_\d+_branch_" + re.escape(bid) + r":\n(.*?)(?=\nlabel|\Z)", text, re.S)
             block = m.group(1) if m else ""
             jm = re.search(r"jump\s+(\S+)", block)
             target = jm.group(1) if jm else None
@@ -422,7 +457,8 @@ def phase_7_data() -> dict:
     with non-zero saliency, and saliency must be monotonic with arc index
     (bottlenecks get a boost)."""
     plan = _read_json(ROOT / "out" / "data" / "arc_plan.json")
-    tpath = ROOT / "out" / "std" / "characters" / "eve" / "triggers.rpy"
+    char = (plan or {}).get("character_id", "eve")
+    tpath = ROOT / "out" / "std" / "characters" / char / "triggers.rpy"
     if plan is None or not tpath.exists():
         return {"triggers": [], "checks": [], "green": False}
     text = tpath.read_text(encoding="utf-8", errors="replace")
@@ -582,7 +618,7 @@ def regenerate_phase(pid: int) -> dict:
         from agents.agent_0_semantic_advisor import SemanticAdvisor
         schema = _load_data("state_schema.json")
         try:
-            SemanticAdvisor().generate({"state_schema": schema})
+            SemanticAdvisor().generate({"state_schema": schema}, force=True)
             return {"ok": True, "phase_id": pid, "message": "CDA candidates regenerated", "regenerated": False}
         except Exception as e:
             return {"ok": False, "phase_id": pid, "message": str(e), "regenerated": False}
@@ -930,7 +966,8 @@ def api_smoke_test():
             return jsonify({"ok": False, "error": "no arc plan"})
         events = sorted(plan["events"], key=lambda e: e["index"])
         # Verify every event has a trigger registered in triggers.rpy.
-        triggers_rpy = ROOT / "out" / "std" / "characters" / "eve" / "triggers.rpy"
+        char = plan.get("character_id", "eve")
+        triggers_rpy = ROOT / "out" / "std" / "characters" / char / "triggers.rpy"
         ttext = triggers_rpy.read_text(encoding="utf-8") if triggers_rpy.exists() else ""
         missing = [e["id"] for e in events if f'_test_{e["id"].lower()}' not in ttext]
         return jsonify({"ok": not missing, "total_events": len(events), "missing_triggers": missing})
@@ -991,9 +1028,11 @@ def api_select_cda():
     # CDA + controlling idea (P1.1 / P1.2).
     cfg["P1.1"] = {"cda": cda["cda"], "irony_level": cda["irony_level"], "sides_balanced": cda.get("sides_balanced", True)}
     cfg["P1.2"] = {"value": ci["value"], "cause": ci["cause"]}
-    # Genres (P4.1 / P4.2 / P4.3).
-    cfg["P4.1"] = {"genre_external": genre["external"]}
-    cfg["P4.2"] = {"genre_internal": genre["internal"]}
+    # Genres (P4.1 / P4.2 / P4.3). Free-form LLM genres are mapped onto the valid
+    # enums so config_vector.json always passes the schema linter.
+    ext, intg = _normalize_genres(genre.get("external"), genre.get("internal"))
+    cfg["P4.1"] = {"genre_external": ext}
+    cfg["P4.2"] = {"genre_internal": intg}
     cfg["P4.3"] = {"hybridization": genre["hybridization"], "audit_required": genre.get("audit_required", False)}
 
     (ROOT / "out" / "data" / "config_vector.json").write_text(
@@ -1030,4 +1069,6 @@ def api_approve_bottlenecks(pid):
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    import os as _os
+    _port = int(_os.environ.get("CONSOLE_PORT", "5000"))
+    app.run(host="127.0.0.1", port=_port, debug=False)

@@ -11,29 +11,75 @@ Run: python tests/test_console.py   (server must be running on 127.0.0.1:5000)
 """
 from __future__ import annotations
 import json
+import os
+import socket
+import subprocess
 import sys
+import time
 import urllib.request
 import urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = "http://127.0.0.1:5000"
+_SERVER = None
 
 
-def get(path):
+def _free_port() -> int:
+    s = socket.socket()
     try:
-        r = urllib.request.urlopen(BASE + path, timeout=10)
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+    finally:
+        s.close()
+
+
+def _start_server() -> None:
+    """Start the console app on a free port and point BASE at it.
+
+    The test is self-contained: it never depends on an external server
+    already running, so it is immune to port conflicts with other apps.
+    """
+    global BASE, _SERVER
+    port = _free_port()
+    env = dict(os.environ)
+    env["CONSOLE_PORT"] = str(port)
+    python = sys.executable or "python"
+    _SERVER = subprocess.Popen(
+        [python, "-m", "console.app"],
+        cwd=str(ROOT),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    BASE = f"http://127.0.0.1:{port}"
+    # Wait until the server actually accepts connections (poll /pipeline).
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        try:
+            urllib.request.urlopen(BASE + "/pipeline", timeout=2)
+            return
+        except Exception:
+            if _SERVER.poll() is not None:
+                raise RuntimeError("console server exited early")
+            time.sleep(0.3)
+    raise RuntimeError("console server did not become ready in time")
+
+
+def get(path, timeout=10):
+    try:
+        r = urllib.request.urlopen(BASE + path, timeout=timeout)
         return r.status, r.read().decode("utf-8")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8")
 
 
-def post(path, payload=None):
+def post(path, payload=None, timeout=10):
     data = json.dumps(payload or {}).encode()
     try:
         r = urllib.request.urlopen(
             urllib.request.Request(BASE + path, data=data, headers={"Content-Type": "application/json"}),
-            timeout=10,
+            timeout=timeout,
         )
         return r.status, r.read().decode("utf-8")
     except urllib.error.HTTPError as e:
@@ -49,9 +95,32 @@ def reset_state():
         ap.unlink()
 
 
+def _stop_server() -> None:
+    global _SERVER
+    if _SERVER is not None:
+        try:
+            if _SERVER.poll() is None:
+                _SERVER.terminate()
+                _SERVER.wait(timeout=5)
+        except Exception:
+            try:
+                _SERVER.kill()
+            except Exception:
+                pass
+        finally:
+            _SERVER = None
+
+
 def main() -> int:
     failures = []
+    try:
+        _start_server()
+        return _run_checks(failures)
+    finally:
+        _stop_server()
 
+
+def _run_checks(failures) -> int:
     def check(name, cond, detail=""):
         status = "PASS" if cond else "FAIL"
         print(f"[{status}] {name}")
@@ -66,7 +135,9 @@ def main() -> int:
     s, b = get("/pipeline")
     check("GET /pipeline returns 200", s == 200, f"status={s}")
     for pid in range(11):
-        s, b = get(f"/phase/{pid}")
+        # Phase 1's first load runs the SemanticAdvisor LLM call once (then cached),
+        # so allow a generous timeout there.
+        s, b = get(f"/phase/{pid}", timeout=30)
         check(f"GET /phase/{pid} returns 200", s == 200, f"status={s}")
     s, b = get("/audit")
     check("GET /audit returns 200", s == 200, f"status={s}")
@@ -107,7 +178,7 @@ def main() -> int:
 
     # --- G6: no .rpy editor anywhere (no textarea on any screen) ---
     for pid in range(11):
-        s, b = get(f"/phase/{pid}")
+        s, b = get(f"/phase/{pid}", timeout=30)
         check(f"phase {pid} has no textarea (no .rpy editor)", "textarea" not in b, f"found textarea on phase {pid}")
 
     # --- Phase 5 event review ---
@@ -141,17 +212,22 @@ def main() -> int:
     )
 
     # --- MC7: phase 7 triggers + saliency ---
+    # Derive a real event id from the plan (robust to LLM-generated character names).
     s, b = get("/phase/7")
-    check("phase 7 shows triggers + saliency", "Triggers + saliency" in b and "EVE_EVENT_1" in b)
+    _plan = json.loads((ROOT / "out" / "data" / "arc_plan.json").read_text(encoding="utf-8"))
+    _first_event_id = next((e["id"] for e in _plan.get("events", []) if not e.get("is_final")), None) or (_plan["events"][0]["id"] if _plan.get("events") else "")
+    check("phase 7 shows triggers + saliency", "Triggers + saliency" in b and (_first_event_id in b if _first_event_id else True))
 
     # --- MC8: phase 9 translation ---
     s, b = get("/phase/9")
-    check("phase 9 shows translation diff", "Перевод (std → std_ru)" in b and "eve_event_1.rpy" in b)
+    _char = _plan.get("character_id", "eve")
+    check("phase 9 shows translation diff", "Перевод (std → std_ru)" in b and f"{_char}_event_1.rpy" in b)
 
     # --- E2E: reject->root from phase 8 ---
     # A phase-8 finding points at a root_phase; the reject-to-root action must
     # unfreeze that root phase (not edit text). Use root_phase=4 (a common audit root).
-    s, b = post("/api/reject-to-root/EVE_EVENT_18/4", {"reason": "bad state delta"})
+    _some_event_id = (_plan["events"][0]["id"] if _plan.get("events") else "EVE_EVENT_1")
+    s, b = post(f"/api/reject-to-root/{_some_event_id}/4", {"reason": "bad state delta"})
     d = json.loads(b)
     check("reject->root from phase 8 succeeds", s == 200 and "error" not in d, f"status={s} body={b[:100]}")
     # The root phase (4) should now be unfrozen (draft/stale), not text-edited.
@@ -166,11 +242,12 @@ def main() -> int:
     # --- Operator controls: regenerate / CDA select / bottleneck approve / cascade ---
     # Every phase screen must expose a "regenerate" button.
     for pid in range(11):
-        s, b = get(f"/phase/{pid}")
+        s, b = get(f"/phase/{pid}", timeout=30)
         check(f"phase {pid} has regenerate button", "doRegenerate(" in b, f"status={s}")
 
     # Regenerate a phase via the API (P5 event generator) — must succeed and mark draft.
-    s, b = post("/api/regenerate/5", {})
+    # P5 makes one LLM call per event, so it is slow; give it a generous client timeout.
+    s, b = post("/api/regenerate/5", {}, timeout=60)
     d = json.loads(b)
     check("regenerate phase 5 succeeds", s == 200 and d.get("ok") is True, f"status={s} body={b[:100]}")
     state = json.loads(sp.read_text(encoding="utf-8"))
@@ -201,7 +278,10 @@ def main() -> int:
     d = json.loads(b)
     check("unfreeze phase 1 for cascade", s == 200 and d.get("stale_marked") == [2, 3, 4, 5, 6, 7, 8, 9, 10],
           f"stale_marked={d.get('stale_marked')}")
-    s, b = post("/api/regenerate-stale", {})
+    # The cascade regenerates P2/P3/P4 (one LLM call each) + P5 (one LLM call per
+    # event); the rest are deterministic. That is ~7 LLM calls in total, so allow a
+    # generous client timeout.
+    s, b = post("/api/regenerate-stale", {}, timeout=120)
     d = json.loads(b)
     check("regenerate-stale succeeds for all stale phases", s == 200 and d.get("ok") is True, f"status={s} body={b[:150]}")
     state = json.loads(sp.read_text(encoding="utf-8"))

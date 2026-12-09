@@ -1,0 +1,19 @@
+{
+  "event_id": "PROTAGONIST_01_EVENT_3",
+  "file": "std/characters/protagonist_01/events/protagonist_01_event_3.rpy",
+  "label": "protagonist_01_event_3",
+  "assertions_before": [
+    "love.max >= 20"
+  ],
+  "state_delta_required": {
+    "eve.love.max": 30,
+    "trust": 0,
+    "conflict": 2
+  },
+  "returns_to": "GAME_LOOP_LABEL",
+  "branch_files": [
+    "protagonist_01_event_4.rpy"
+  ],
+  "lines": 31,
+  "menu_changes_state": true
+}
